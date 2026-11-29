@@ -541,10 +541,10 @@
     h += G("Learn", ["library", "reading", "briefings", "visuals", "glossary", "landscape"],
       S("Read", `${L("#/grc/library", "❏", "Library (46 documents)", r.a === "library")}${L("#/grc/briefings", "✦", "Briefings", r.a === "briefings")}${L("#/grc/reading", "❡", "Reading room", r.a === "reading")}`) +
       S("Understand", `${L("#/grc/landscape", "⚖", "Regulators and standards", r.a === "landscape")}${L("#/grc/visuals", "◇", "Diagrams", r.a === "visuals")}${L("#/grc/glossary", "Aa", "GRC glossary", r.a === "glossary")}`));
-    h += G("Tools", ["controls", "map", "calendar", "vendors", "pbc", "spend", "budget", "unpack", "folders", "pdfmeta"],
+    h += G("Tools", ["controls", "map", "calendar", "vendors", "pbc", "spend", "budget", "unpack", "folders", "pdfmeta", "convert"],
       S("Controls", `${L("#/grc/controls", "◇", "Control workbench", r.a === "controls")}${L("#/grc/map/iso", "⊞", "Framework map", r.a === "map")}${L("#/grc/calendar", "▦", "Evidence calendar", r.a === "calendar")}`) +
       S("Registers", `${L("#/grc/vendors", "⇄", "Vendor register", r.a === "vendors")}${L("#/grc/pbc", "☑", "PBC list", r.a === "pbc")}`) +
-      S("Files", `${L("#/grc/folders", "▤", "My folders", r.a === "folders")}${L("#/grc/unpack", "⇩", "Unpack archives", r.a === "unpack")}${L("#/grc/pdfmeta", "⌕", "PDF metadata check", r.a === "pdfmeta")}`) +
+      S("Files", `${L("#/grc/folders", "▤", "My folders", r.a === "folders")}${L("#/grc/unpack", "⇩", "Unpack archives", r.a === "unpack")}${L("#/grc/convert", "⇄", "Convert archives", r.a === "convert")}${L("#/grc/pdfmeta", "⌕", "PDF metadata check", r.a === "pdfmeta")}`) +
       S("For leaders", `${L("#/grc/budget", "₹", "Budget planner", r.a === "budget")}${L("#/grc/spend", "❖", "CEO and CFO guide", r.a === "spend")}`));
     h += G("Practise", ["labs", "setup", "guide", "rooms"], `<ol class="toc-list">${L("#/grc/rooms", "⏱", "Scenario rooms", r.a === "rooms")}${L("#/grc/labs", "◎", "Hands-on labs", r.a === "labs")}${L("#/grc/setup", "⚙", "Run CISO Assistant", r.a === "setup")}${L("#/grc/guide", "▤", "Field guide", r.a === "guide")}</ol>`);
     h += `<div class="toc-card"><b>${Math.round(done / all * 100)}%</b>of the GRC course · ${done} of ${all} lessons<div class="meter" style="margin-top:10px"><i style="width:${Math.round(done / all * 100)}%;background:#b8892a"></i></div></div>`;
@@ -2261,6 +2261,7 @@
     if (r.a === "spend") return grcSpend();
     if (r.a === "rooms") return grcRooms(r.b);
     if (r.a === "unpack") return window.GRC_UNPACK ? window.GRC_UNPACK.view() : "";
+    if (r.a === "convert") return window.GRC_UNPACK ? window.GRC_UNPACK.view("convert") : "";
     if (r.a === "folders") return window.GRC_FOLDERS ? window.GRC_FOLDERS.view(r.b) : "";
     if (r.a === "pdfmeta") return window.GRC_PDFMETA ? window.GRC_PDFMETA.view() : "";
     if (r.a === "favourites") return grcFavourites();
@@ -2556,7 +2557,7 @@
     if (r.a === "vendors") bindVendors();
     if (r.a === "budget" && window.GRC_BUDGET) window.GRC_BUDGET.bind();
     if (r.a === "rooms") bindRooms(r);
-    if (r.a === "unpack" && window.GRC_UNPACK) window.GRC_UNPACK.bind();
+    if ((r.a === "unpack" || r.a === "convert") && window.GRC_UNPACK) window.GRC_UNPACK.bind();
     if (r.a === "folders" && window.GRC_FOLDERS) window.GRC_FOLDERS.bind(r.b);
     if (r.a === "pdfmeta" && window.GRC_PDFMETA) window.GRC_PDFMETA.bind();
     if (r.a === "favourites") bindFavourites();

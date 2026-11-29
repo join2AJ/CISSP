@@ -65,6 +65,11 @@
     return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: "application/zip" });
   }
   async function makeTgz(entries) {
+    const tar = await makeTar(entries);
+    if (!canCompress) throw new Error("This browser can't make tar.gz files; choose ZIP.");
+    return new Blob([await squeeze(tar, "gzip")], { type: "application/gzip" });
+  }
+  async function makeTar(entries) {
     const enc = new TextEncoder(), chunks = [], mtime = Math.floor(Date.now() / 1000);
     const oct = (v, len) => v.toString(8).padStart(len - 1, "0") + "\0";
     for (const e of entries) {
@@ -77,9 +82,7 @@
       chunks.push(h, e.data); const pad = (512 - (e.data.length % 512)) % 512; if (pad) chunks.push(new Uint8Array(pad));
     }
     chunks.push(new Uint8Array(1024));
-    const tar = new Uint8Array(await new Blob(chunks).arrayBuffer());
-    if (!canCompress) throw new Error("This browser can't make tar.gz files; choose ZIP.");
-    return new Blob([await squeeze(tar, "gzip")], { type: "application/gzip" });
+    return new Uint8Array(await new Blob(chunks).arrayBuffer());
   }
   async function compress(folder, list, kind) {
     const F = FMT[kind], base = folder.name.replace(/[^\w\- ]+/g, "_").trim() || "folder";
@@ -154,5 +157,5 @@
     const zd = $("#fdZipDl"); if (zd) zd.addEventListener("click", () => run(false));
     const zs = $("#fdZipSave"); if (zs) zs.addEventListener("click", () => run(true));
   }
-  window.GRC_FOLDERS = { view, bind, addFolder, addBlobs, list: async () => { const [F, all] = await Promise.all([folders(), allFiles()]); return { folders: F, files: all }; } };
+  window.GRC_FOLDERS = { view, bind, addFolder, addBlobs, makeZip, makeTgz, makeTar, list: async () => { const [F, all] = await Promise.all([folders(), allFiles()]); return { folders: F, files: all }; } };
 })();
