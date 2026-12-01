@@ -12,7 +12,7 @@ const CSP = (toml.match(/Content-Security-Policy = "([^"]+)"/) || [])[1];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
 
 const CISSP = ["home", "plan", "read", "domain/d1", "quiz", "flashcards", "revision", "mock", "glossary", "library", "notes", "insights", "tracker", "resources", "profile", "tactics"];
-const GRC = ["", "insights", "notes", "log", "shelf", "favourites", "library", "briefings", "reading", "landscape", "visuals", "glossary", "controls", "map/iso", "calendar", "dataflow", "vendors", "risks", "exceptions", "soa", "testing", "testing/IAM-02", "pbc", "folders", "unpack", "convert", "pdfmeta", "budget", "spend", "rooms", "labs", "setup", "guide"];
+const GRC = ["", "insights", "notes", "log", "shelf", "favourites", "library", "briefings", "reading", "landscape", "visuals", "glossary", "controls", "map/iso", "calendar", "dataflow", "vendors", "risks", "exceptions", "soa", "testing", "testing/IAM-02", "role", "pbc", "folders", "unpack", "convert", "pdfmeta", "budget", "spend", "rooms", "labs", "setup", "guide"];
 const IGNORE = new Set(["heading-order"]);   // headings inside cards are styled, not structural
 
 const server = http.createServer((req, res) => {
