@@ -1651,7 +1651,7 @@ body.site .toc { display: none; }
 .dc-next { display: grid; gap: 6px; margin: 16px 0 18px; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); font-family: var(--sans); }
 .dc-next-k { font: 700 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .dc-next-i { font-size: 14.5px; color: var(--ink-2); }
-.dc-next-i b { font-family: var(--mono); font-weight: 600; color: var(--dc); margin-right: 6px; }
+.dc-next-i b { font-family: var(--mono); font-weight: 600; color: color-mix(in srgb, var(--dc) 80%, var(--ink)); margin-right: 6px; }
 /* nothing smaller than 12px, even text that sizes itself relative to its parent */
 small { font-size: max(12px, .85em); }
 kbd { font-size: max(12px, .75em); }
@@ -1954,7 +1954,7 @@ body.grc-mode .brand-text .bb { color: #8a6414; }
 .copy-btn { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 0 10px; font-size: 13px; border-radius: 8px; border: 1px solid var(--rule); background: var(--card); }
 .setup-step table { width: 100%; border-collapse: collapse; font-size: 14.5px; } .setup-step td, .setup-step th { border-top: 1px solid var(--rule-2); padding: 8px 6px; vertical-align: top; text-align: left; }
 .setup-step code { word-break: break-word; }
-.rr-link { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--accent); }
+.rr-link { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--accent); min-height: 24px; padding: 2px 0; }
 .setup-tip { margin: 14px 0; padding: 12px 14px; border-radius: 10px; border-left: 4px solid var(--gold-ink); background: var(--paper-2); font-family: var(--sans); font-size: 15px; line-height: 1.55; } .setup-tip p { margin: 0; }
 
 /* GRC glossary views */
@@ -2541,3 +2541,17 @@ html.df-lock, html.df-lock body { overflow: hidden; }
 @media (max-width: 760px) { .nv-key { max-width: calc(100% - 20px); bottom: 62px; } .nv-sel { display: none; } .nv-tabs [role="tab"] { padding: 10px 8px 8px; } }
 
 .df-live .lv-body { max-height: 28vh; } @media (max-width: 760px) { .df-live .lv-body { max-height: 38vh; } }
+
+/* architecture canvas: controls as numbered gates on each path */
+.lv-e.exec .lv-line { animation: none; }
+.nv-gates { display: none; } .nv-gates.hide { display: none !important; } .lv-svg.show-gates .nv-gates, .nv-gates.on { display: inline; } .lv-svg.show-gates .nv-gates.dim { opacity: .14; }
+.nv-gate { cursor: pointer; } .nv-gate rect { fill: var(--card); stroke: var(--accent); stroke-width: 1.6; } .nv-gate text { fill: var(--accent); font: 800 10.5px var(--mono); }
+.nv-gate.hit rect { fill: var(--accent); } .nv-gate.hit text { fill: var(--accent-ink); }
+.nv-gate.off rect { stroke: var(--bad); fill: color-mix(in srgb, var(--bad) 14%, var(--card)); } .nv-gate.off text { fill: var(--bad); text-decoration: line-through; }
+.nv-kgate { width: 22px !important; height: 12px !important; border-radius: 3px !important; border: 1.6px solid var(--accent); background: var(--card); }
+.nv-steps { list-style: none; counter-reset: st; padding: 0; margin: 0; display: grid; gap: 6px; }
+.nv-steps li { counter-increment: st; display: grid; grid-template-columns: 28px auto 1fr; gap: 8px; align-items: center; }
+.nv-steps li::before { content: counter(st); width: 24px; height: 24px; border-radius: 6px; border: 1.6px solid var(--accent); color: var(--accent); font: 800 12px var(--mono); display: grid; place-items: center; }
+.nv-steps li.off::before { border-color: var(--bad); color: var(--bad); } .nv-steps li span { color: var(--muted); font-size: 14px; }
+#lvGates.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (max-width: 760px) { .nv-steps li { grid-template-columns: 28px 1fr; } .nv-steps li span { grid-column: 2; } }

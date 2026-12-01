@@ -131,6 +131,28 @@
   F.forEach(f => { const x = FX[f.id] || [0, "R", ""]; f.both = !!x[0]; f.acc = x[1]; f.accNote = x[2]; });
   const ACCW = { R: "read", W: "write", X: "execute" };
   const accWords = a => a.split(" ").map(c => ACCW[c]).join(" and ");
+  const STEPS = [
+    ["tprm", "Before any data is shared: due diligence and a signed contract (DPA)"],
+    ["aware", "Before access: people trained to spot phishing and tricks"],
+    ["mfa", "At sign-in: prove who you are with a second factor"],
+    ["jml", "At sign-in: is this role still allowed to have access?"],
+    ["pam", "Privileged step: approved, password vaulted, session recorded"],
+    ["oem", "Vendor step: ticket, named account, time limit, recording"],
+    ["seg", "Routing: only this client's tenant is reachable"],
+    ["diode", "On the wire: one way only, nothing can come back"],
+    ["otseg", "On the wire: zone to zone only through an approved conduit"],
+    ["tls", "On the wire: encrypted in transit"],
+    ["res", "Where it lands: stored in an India region"],
+    ["enc", "Where it lands: encrypted at rest with managed keys"],
+    ["dlp", "On the way out: checked for leaks before it leaves"],
+    ["edr", "On the device: behaviour watched, can be isolated"],
+    ["chg", "While it runs: detection rule changes approved and logged"],
+    ["log", "While it runs: activity logged and kept 180 days"],
+    ["bkp", "Afterwards: a copy that can't be changed or deleted"],
+    ["inc", "If something goes wrong: owners, templates, 6-hour report"]
+  ];
+  const STEP = Object.fromEntries(STEPS), SORDER = STEPS.map(x => x[0]);
+  const ordered = ids => SORDER.filter(k => ids.includes(k));
   const chipsFor = (ids, o) => ids.map(k => `<button type="button" class="df-chip ${o.has(k) ? "off" : ""}" data-dfk="${k}">${o.has(k) ? "✗ " : "✓ "}${esc(K[k].name)}</button>`).join("");
 
   const st = () => { const S = A.state(); return (S.grcFlow = S.grcFlow || { off: [] }); };
@@ -184,13 +206,13 @@
         ${n.comp.length ? `<dt>Compensating options</dt><dd><ul>${n.comp.map(c => `<li>${esc(c)}</li>`).join("")}</ul></dd>` : ""}</dl>
         ${miss.length ? `<p class="df-alert">In your simulation this system is missing: ${miss.map(k => esc(K[k].name)).join(", ")}.</p>` : ""}
         <h4>Data flows (${fl.length})</h4><ul class="df-flows">${fl.map(f => `<li><button type="button" class="df-link" data-dff="${f.id}">${f.from === n.id ? "→ " + esc(N[f.to].label) : "← " + esc(N[f.from].label)}</button> <small>${esc(DATA[f.data])}, ${CLS[f.cls][0]}, ${f.both ? "both ways" : f.from === n.id ? "out" : "in"}, ${esc(accWords(f.acc))}</small></li>`).join("")}</ul>
-        <h4>Controls protecting it</h4><div class="df-chips">${chips(ks)}</div>`; }
+        <h4>Controls protecting it, in the order they apply</h4><div class="df-chips">${chips(ordered(ks))}</div>`; }
     if (sel.t === "f") { const f = F.find(x => x.id === sel.id), miss = f.ctrl.filter(k => o.has(k));
       return `<span class="kicker">Data flow · ${CLS[f.cls][0]}</span><h3>${esc(N[f.from].label)} ${f.both ? "⇄" : "→"} ${esc(N[f.to].label)}</h3>
         <dl class="df-dl"><dt>Data</dt><dd>${esc(DATA[f.data])}</dd><dt>How</dt><dd>${esc(f.how)}</dd><dt>Why it matters</dt><dd>${esc(f.why)}</dd>
         <dt>Direction and rights</dt><dd><b>${f.both ? "Both directions" : "One direction"} · ${esc(accWords(f.acc))}.</b> ${esc(f.accNote)}</dd></dl>
         ${miss.length ? `<p class="df-alert">Exposed in your simulation: ${miss.map(k => esc(K[k].name)).join(", ")} removed. ${miss.map(k => esc(K[k].removed)).join(" ")}</p>` : `<p class="df-ok">All its controls are in place.</p>`}
-        <h4>Controls on this flow</h4><div class="df-chips">${chips(f.ctrl)}</div>`; }
+        <h4>Controls in the order they apply</h4><ol class="nv-steps">${ordered(f.ctrl).map(k => `<li class="${o.has(k) ? "off" : ""}"><button type="button" class="df-chip ${o.has(k) ? "off" : ""}" data-dfk="${k}">${o.has(k) ? "✗ " : "✓ "}${esc(K[k].name)}</button><span>${esc(STEP[k])}</span></li>`).join("")}</ol>`; }
     const k = K[sel.id], fl = F.filter(f => f.ctrl.includes(k.id)), nodes = [...new Set(fl.flatMap(f => [f.from, f.to]))], now = score(o), o2 = new Set(o); if (o2.has(k.id)) o2.delete(k.id); else o2.add(k.id);
     const after = score(o2), wasOff = o.has(k.id);
     return `<span class="kicker">Control · ${esc(k.type)} · workbench ${esc(k.ref)}</span><h3>${esc(k.name)}</h3>
@@ -203,8 +225,8 @@
 
 
   /* ---------- live canvas, laid out like a workflow editor: stages left to right, controls hang under what they protect ---------- */
-  const LV = { k: 1, x: 0, y: 0, play: !matchMedia("(prefers-reduced-motion: reduce)").matches, foc: new Set(), sheet: innerWidth > 760, tab: "details" };
-  let lvEl = null, lvInert = [], lvTimer = null, lvLog = [];
+  const LV = { k: 1, x: 0, y: 0, foc: new Set(), sheet: innerWidth > 760, tab: "details", gates: false };
+  let lvEl = null, lvInert = [];
   const VENDORS = NODES.filter(n => n[1] === "v").map(n => n[0]);
   const ZCOL = { c: "#2f6fb0", s: "#1f8a5b", v: "#b8892a", g: "#6b7f74", x: "#7a5cc0" };
   const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
@@ -278,12 +300,9 @@
 
   function lvSvg() {
     const hasIn = new Set(F.map(f => f.to)), hasOut = new Set(F.map(f => f.from));
-    const parts = (f, g) => {
-      const dur = Math.max(2.2, g.len / 130), c = CLS[f.cls][1], r = f.data === "act" ? 5.5 : 4, n = g.len > 700 ? 3 : 2;
-      const one = (rev, i) => `<circle class="lv-p" r="${r}" fill="${c}"><animateMotion dur="${dur.toFixed(2)}s" begin="-${(dur * i / n + (rev ? dur / (2 * n) : 0)).toFixed(2)}s" repeatCount="indefinite" path="${g.d}"${rev ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ""}/></circle>`;
-      let s = ""; for (let i = 0; i < n; i++) s += one(0, i) + (f.both ? one(1, i) : ""); return s;
-    };
-    return `<svg class="lv-svg${LV.play ? "" : " paused"}" id="lvSvg" tabindex="0" role="group" aria-label="Live data flow canvas. Drag to move, scroll or pinch to zoom, plus and minus keys zoom, arrow keys move, 0 fits. Tab to each system, control and data flow and press Enter for details.">
+    const gates = f => `<g class="nv-gates" data-gf="${f.id}">${ordered(f.ctrl).map((k, i) => { const t = `${i + 1} ${KCODE[k]}`, w = 12 + t.length * 7;
+      return `<g class="nv-gate" data-dfc="${k}" data-gk="${k}"><rect x="${-w / 2}" y="-10" width="${w}" height="20" rx="4"/><text y="4" text-anchor="middle">${t}</text></g>`; }).join("")}</g>`;
+    return `<svg class="lv-svg${LV.gates ? " show-gates" : ""}" id="lvSvg" tabindex="0" role="group" aria-label="Architecture canvas. Drag to move, scroll or pinch to zoom, plus and minus keys zoom, arrow keys move, 0 fits. Tab to each system, control and data flow and press Enter for details.">
       <defs>${Object.entries(CLS).map(([k, [, c]]) => `<marker id="lv-ar-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join("")}</defs>
       <g id="lvVp">
       ${FRAMES.map(([t, s, x, y, w, h]) => `<g class="nv-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/><text x="${x + 18}" y="${y + 30}" class="ft">${esc(t)}</text><text x="${x + 18}" y="${y + 50}" class="fs">${esc(s)}</text></g>`).join("")}
@@ -291,7 +310,7 @@
       ${F.map(f => { const g = geom(f), pill = `${f.both ? "⇄" : "→"} ${f.acc}`;
         return `<g class="lv-e${f.data === "act" ? " exec" : ""}" data-dff="${f.id}" role="button" tabindex="0" aria-label="${esc(N[f.from].label)} ${f.both ? "and" : "to"} ${esc(N[f.to].label)}: ${esc(DATA[f.data])}, ${CLS[f.cls][0]}, ${f.both ? "both directions" : "one direction"}, ${esc(accWords(f.acc))}">
           <path class="lv-hit" d="${g.d}"/><path class="lv-line" d="${g.d}" stroke="${CLS[f.cls][1]}" marker-end="url(#lv-ar-${f.cls})"${f.both ? ` marker-start="url(#lv-ar-${f.cls})"` : ""}/>
-          ${parts(f, g)}<g class="lv-pw" data-pf="${f.id}" data-dff="${f.id}"><g class="lv-pill"><rect height="20" rx="10" y="-10"/><text y="4" text-anchor="middle" data-t="${esc(pill)}">${esc(pill)}</text></g>
+          ${gates(f)}<g class="lv-pw" data-pf="${f.id}" data-dff="${f.id}"><g class="lv-pill"><rect height="20" rx="10" y="-10"/><text y="4" text-anchor="middle" data-t="${esc(pill)}">${esc(pill)}</text></g>
           <g class="lv-warn"><circle r="9" cy="-20"/><text y="-16" text-anchor="middle">!</text></g></g></g>`; }).join("")}
       ${SUBS.map(s => { const k = K[s.k];
         return `<g class="nv-port" data-sp="${s.k}"><path transform="translate(${s.px} ${s.py})" d="M0 -6 L6 0 L0 6 L-6 0 z"/><text x="${s.sx}" y="${s.sy - 46}" text-anchor="middle">${esc(s.lab)}</text></g>
@@ -326,7 +345,8 @@
     if (LV.foc.size) return vendSummary();
     return `<h3>How to read this canvas</h3><p>Read it left to right, like a workflow: <b>client sites</b> send data to our <b>collectors</b>, the <b>SIEM</b> analyses it, <b>analysts</b> respond and <b>report</b>. Corporate systems and their suppliers sit underneath.</p>
       <p>The <b>round nodes</b> hanging under a system are its <b>controls</b> (MFA, PAM, DLP and others), attached at a labelled point the way a workflow editor attaches a model or a tool. Tap one to see why it's there, what it solves, what happens without it and what can compensate. Switch them off in the <b>Controls</b> tab.</p>
-      <p>Moving dots show data travelling; a two-headed arrow moves data both ways. Labels give the rights on each path: <b>R</b> read, <b>W</b> write, <b>X</b> execute. Pick vendors at the top to light up their data in and out. The <b>Live log</b> tab shows simulated events flowing through the design.</p>`;
+      <p>Tap a system or a path and its controls appear <b>on the path as numbered boxes, in the order they act</b>: for an analyst opening the SIEM, <b>1 MFA</b> at sign-in, then <b>2 JML</b> (is the role still valid?), then <b>3 SEG</b> (only this client's data). Turn on <b>Show controls on every path</b> to see them all at once.</p>
+      <p>A two-headed arrow moves data both ways. Labels give the rights on each path: <b>R</b> read, <b>W</b> write, <b>X</b> execute. Pick vendors at the top to light up their data in and out.</p>`;
   }
   function lvCtlTab() {
     const o = off();
@@ -335,12 +355,7 @@
         <label class="df-sw"><input type="checkbox" data-dftog="${c[0]}" ${o.has(c[0]) ? "" : "checked"} aria-label="${esc(c[1])} in place"><span></span></label></div>`).join("")}</div>
       ${o.size ? `<p><button type="button" class="btn small" id="lvReset">Put all controls back</button></p>` : ""}`;
   }
-  const logRow = e => { const f = F.find(x => x.id === e.f); return `<li class="${e.ex ? "ex" : ""}"><button type="button" class="df-link" data-dff="${f.id}"><time>${e.t}</time> ${esc(N[f.from].label)} ${f.both ? "⇄" : "→"} ${esc(N[f.to].label)}</button><span>${esc(DATA[f.data])} · ${e.sz} · ${esc(f.acc)}${e.ex ? " · ⚠ unprotected path" : ""}</span></li>`; };
-  function lvLogTab() {
-    return `<p class="hint" style="margin-top:0"><b>Simulated events</b>, not real traffic: a new event every second or so, picked from the flows on screen. Tap one to inspect its path. ${LV.play ? "" : "The log is paused; press Play."}</p>
-      <ol class="nv-log" id="lvLogList">${lvLog.map(logRow).join("") || `<li class="hint">Waiting for the first event…</li>`}</ol>`;
-  }
-  function lvBody() { return LV.tab === "log" ? lvLogTab() : LV.tab === "ctl" ? lvCtlTab() : lvDetails(); }
+  function lvBody() { return LV.tab === "ctl" ? lvCtlTab() : lvDetails(); }
 
   function lvPaint() {
     if (!lvEl) return;
@@ -356,6 +371,9 @@
       g.classList.toggle("hide", !vis); g.classList.toggle("dim", !lit); g.classList.toggle("on", !!any && lit); g.classList.toggle("exposed", exposedFlow(f, o));
       const pw = lvEl.querySelector(`.lv-pw[data-pf="${f.id}"]`);
       pw.setAttribute("class", "lv-pw" + (vis ? "" : " hide") + (lit ? "" : " dim") + (any && lit ? " on" : "") + (fin ? " in" : "") + (fout ? " out" : "") + (exposedFlow(f, o) ? " exposed" : ""));
+      const gg = lvEl.querySelector(`.nv-gates[data-gf="${f.id}"]`);
+      if (gg) { gg.setAttribute("class", "nv-gates" + (vis ? "" : " hide") + (lit ? "" : " dim") + (any && lit ? " on" : ""));
+        gg.querySelectorAll(".nv-gate").forEach(x => { x.classList.toggle("hit", kf === x.dataset.gk); x.classList.toggle("off", o.has(x.dataset.gk)); }); }
       const t = pw.querySelector(".lv-pill text"), rc = pw.querySelector(".lv-pill rect");
       t.textContent = (fin ? "IN · " : fout ? "OUT · " : "") + t.dataset.t;
       let w = 60; try { w = t.getComputedTextLength() + 16; } catch (e) { /* not rendered yet */ } rc.setAttribute("width", w); rc.setAttribute("x", -w / 2);
@@ -371,6 +389,7 @@
     $("#lvKpi", lvEl).innerHTML = `<span><b class="${sc < 85 ? "bad" : ""}">${sc}%</b> posture</span><span><b>${CTRL.length - o.size}/${CTRL.length}</b> controls</span><span><b class="${exF ? "bad" : ""}">${exF}</b> exposed flows</span>`;
     $$("[data-dfv]", lvEl).forEach(b => { const on = LV.foc.has(b.dataset.dfv); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     $("#lvClearV", lvEl).hidden = !LV.foc.size && !sel;
+    const gb = $("#lvGates", lvEl); gb.setAttribute("aria-pressed", LV.gates); gb.classList.toggle("on", LV.gates); $("#lvSvg", lvEl).classList.toggle("show-gates", LV.gates);
     $$("[data-lvtab]", lvEl).forEach(b => b.setAttribute("aria-selected", b.dataset.lvtab === LV.tab));
     $("#lvBody", lvEl).innerHTML = lvBody();
     $("#lvSheet", lvEl).classList.toggle("closed", !LV.sheet);
@@ -378,29 +397,14 @@
     $("#lvSel", lvEl).textContent = sel ? (sel.t === "n" ? N[sel.id].label : sel.t === "f" ? (f => `${N[f.from].label} ${f.both ? "⇄" : "→"} ${N[f.to].label}`)(F.find(f => f.id === sel.id)) : K[sel.id].name) : LV.foc.size ? `${LV.foc.size} vendor${LV.foc.size > 1 ? "s" : ""} highlighted` : "";
   }
 
-  // simulated live events: pulse a path and add a log line
-  function lvTick() {
-    if (!lvEl || !LV.play) return;
-    const o = off(), pool = F.filter(f => { const g = lvEl.querySelector(`.lv-e[data-dff="${f.id}"]`); return g && !g.classList.contains("hide") && !g.classList.contains("dim"); });
-    if (!pool.length) return;
-    const f = pool[Math.floor(Math.random() * pool.length)], d = new Date(), pad = n => String(n).padStart(2, "0");
-    const kb = f.data === "act" ? 1 + Math.random() * 8 : f.data === "logs" || f.data === "ot" ? 200 + Math.random() * 4000 : 20 + Math.random() * 900;
-    const e = { f: f.id, t: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, sz: kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB", ex: exposedFlow(f, o) };
-    lvLog.unshift(e); lvLog = lvLog.slice(0, 60);
-    const g = lvEl.querySelector(`.lv-e[data-dff="${f.id}"]`); g.classList.remove("pulse"); void g.getBBox(); g.classList.add("pulse"); setTimeout(() => g.classList.remove("pulse"), 1200);
-    const list = $("#lvLogList", lvEl); if (list && LV.tab === "log") { const h = list.querySelector("li.hint"); if (h) h.remove(); list.insertAdjacentHTML("afterbegin", logRow(e)); while (list.children.length > 60) list.lastElementChild.remove(); }
-    const cnt = $("#lvLogN", lvEl); if (cnt) cnt.textContent = lvLog.length;
-  }
-
   function lvOpen() {
     lvClose(true);
-    lvEl = document.createElement("div"); lvEl.className = "df-live"; lvEl.setAttribute("role", "dialog"); lvEl.setAttribute("aria-modal", "true"); lvEl.setAttribute("aria-label", "Live data flow canvas");
-    const playLbl = () => LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`;
+    lvEl = document.createElement("div"); lvEl.className = "df-live"; lvEl.setAttribute("role", "dialog"); lvEl.setAttribute("aria-modal", "true"); lvEl.setAttribute("aria-label", "Architecture canvas");
     lvEl.innerHTML = `<header class="lv-bar">
-        <a class="lv-btn" id="lvClose" href="#/grc/dataflow" aria-label="Close the live canvas">←<span class="lv-wide"> Back</span></a>
-        <h1>GRAMAX-style SOC <em>· live</em><small>Assumed design · data flows and the controls on them</small></h1>
+        <a class="lv-btn" id="lvClose" href="#/grc/dataflow" aria-label="Close the architecture canvas">←<span class="lv-wide"> Back</span></a>
+        <h1>GRAMAX-style SOC <em>· architecture</em><small>Assumed design · where each control applies</small></h1>
         <div class="lv-kpi" id="lvKpi"></div>
-        <button type="button" class="lv-btn" id="lvPlay" aria-pressed="${LV.play}" aria-label="${LV.play ? "Pause the animation" : "Play the animation"}">${playLbl()}</button>
+        <button type="button" class="lv-btn" id="lvGates" aria-pressed="false">☷<span class="lv-wide"> Show controls on every path</span></button>
         ${lvEl.requestFullscreen ? `<button type="button" class="lv-btn" id="lvFs" aria-label="Full screen">⛶</button>` : ""}
       </header>
       <div class="lv-row" role="group" aria-label="Highlight vendors"><span class="lbl">Highlight vendors</span>
@@ -409,11 +413,11 @@
         <label class="lv-sel"><span class="lbl">Data</span><select id="lvData" aria-label="Show data type">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<option value="${k}" ${filt === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
       <div class="lv-stage" id="lvStage">${lvSvg()}
         <div class="nv-tools" role="group" aria-label="Zoom"><button type="button" class="lv-btn" id="lvFit" aria-label="Fit to screen" title="Fit">⤢</button><button type="button" class="lv-btn" id="lvIn" aria-label="Zoom in" title="Zoom in">+</button><button type="button" class="lv-btn" id="lvOut" aria-label="Zoom out" title="Zoom out">−</button><output id="lvZ">100%</output></div>
-        <details class="lv-legend nv-key"><summary>Key</summary><div>${Object.values(CLS).map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i class="lv-dash"></i>Execute</span><span>→ one way</span><span>⇄ both ways</span><span><b>R</b> read <b>W</b> write <b>X</b> execute</span><span><i class="nv-kdot"></i>Control (tap it)</span></div></details>
+        <details class="lv-legend nv-key"><summary>Key</summary><div>${Object.values(CLS).map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i class="lv-dash"></i>Execute</span><span>→ one way</span><span>⇄ both ways</span><span><b>R</b> read <b>W</b> write <b>X</b> execute</span><span><i class="nv-kdot"></i>Control on a system</span><span><i class="nv-kgate"></i>Control on a path, numbered in order</span></div></details>
         <p class="lv-hint">Drag to move · scroll or pinch to zoom</p></div>
       <section class="lv-sheet" id="lvSheet" aria-labelledby="lvSheetH"><h2 class="sr-only" id="lvSheetH">Details</h2>
         <div class="nv-tabs"><div role="tablist" aria-label="Panel">
-          <button type="button" role="tab" data-lvtab="details" aria-controls="lvBody">Details</button><button type="button" role="tab" data-lvtab="log" aria-controls="lvBody">Live log <span class="nv-n" id="lvLogN">${lvLog.length}</span></button><button type="button" role="tab" data-lvtab="ctl" aria-controls="lvBody">Controls</button></div>
+          <button type="button" role="tab" data-lvtab="details" aria-controls="lvBody">Details</button><button type="button" role="tab" data-lvtab="ctl" aria-controls="lvBody">Controls</button></div>
           <b id="lvSel" class="nv-sel"></b><button type="button" class="lv-btn nv-chev" id="lvSheetT" aria-controls="lvBody" aria-expanded="true" aria-label="Show or hide the panel">▾</button></div>
         <div class="lv-body" id="lvBody" role="tabpanel" aria-live="polite"></div></section>`;
     document.body.appendChild(lvEl);
@@ -421,10 +425,8 @@
     document.documentElement.classList.add("df-lock");
     lvBind(); lvPaint();
     requestAnimationFrame(() => { lvFit(); lvPaint(); const c = $("#lvClose", lvEl); if (c) c.focus(); setTimeout(() => { if (lvEl) lvFit(); }, 350); });
-    clearInterval(lvTimer); lvTimer = setInterval(lvTick, 1300);
   }
   function lvClose() {
-    clearInterval(lvTimer); lvTimer = null;
     if (!lvEl) return; lvEl.remove(); lvEl = null; lvInert.forEach(el => { el.inert = false; }); lvInert = [];
     document.documentElement.classList.remove("df-lock"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -452,7 +454,15 @@
   function lvPills() {
     const top = $("#lvTop", lvEl);
     $$(".lv-e", lvEl).forEach(g => { const p = g.querySelector(".lv-line"), L2 = p.getTotalLength(), m = p.getPointAtLength(L2 / 2), pw = g.querySelector(".lv-pw"); if (!pw) return;
-      pw.setAttribute("transform", `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`); top.appendChild(pw); });
+      pw.setAttribute("transform", `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`);
+      const gg = g.querySelector(".nv-gates"), items = gg ? [...gg.children] : [], n = items.length;
+      if (gg) {
+        const room = L2 / 2 - 34 - 20, fit = room >= n * 46;
+        items.forEach((it, i) => { const d = fit ? 20 + 23 + i * 46 : 20 + (i + 0.5) * (L2 - 40) / n, q = p.getPointAtLength(Math.min(L2 - 10, d)), off = !fit && (L2 - 40) / n < 46 ? (i % 2 ? 14 : -14) : 0;
+          it.setAttribute("transform", `translate(${q.x.toFixed(1)} ${(q.y + off).toFixed(1)})`); });
+        top.appendChild(gg);
+      }
+      top.appendChild(pw); });
   }
 
   function lvBind() {
@@ -510,9 +520,7 @@
         case "lvReset": st().off = []; A.save(); lvPaint(); break;
         case "lvSheetT": LV.sheet = !LV.sheet; lvPaint(); break;
         case "lvFs": if (document.fullscreenElement) document.exitFullscreen(); else lvEl.requestFullscreen().catch(() => {}); break;
-        case "lvPlay": LV.play = !LV.play; if (LV.play) svgEl.unpauseAnimations(); else svgEl.pauseAnimations(); svgEl.classList.toggle("paused", !LV.play);
-          t.setAttribute("aria-pressed", LV.play); t.setAttribute("aria-label", LV.play ? "Pause the animation" : "Play the animation");
-          t.innerHTML = LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`; if (LV.tab === "log") lvPaint(); break;
+        case "lvGates": LV.gates = !LV.gates; lvPaint(); break;
       }
     });
     lvEl.addEventListener("change", e => {
@@ -522,9 +530,8 @@
     lvEl.addEventListener("keydown", e => {
       if (e.key === "Escape") { if (sel || LV.foc.size) { sel = null; LV.foc.clear(); lvPaint(); } else location.hash = "#/grc/dataflow"; return; }
       const tab = e.target.closest && e.target.closest("[data-lvtab]");
-      if (tab && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const order = ["details", "log", "ctl"], i = order.indexOf(LV.tab); LV.tab = order[(i + (e.key === "ArrowRight" ? 1 : 2)) % 3]; lvPaint(); const nb = lvEl.querySelector(`[data-lvtab="${LV.tab}"]`); if (nb) nb.focus(); }
+      if (tab && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const order = ["details", "ctl"], i = order.indexOf(LV.tab); LV.tab = order[(i + 1) % 2]; lvPaint(); const nb = lvEl.querySelector(`[data-lvtab="${LV.tab}"]`); if (nb) nb.focus(); }
     });
-    if (!LV.play) svgEl.pauseAnimations();
     if (window.ResizeObserver) { let lw = 0, lh = 0; const ro = new ResizeObserver(en => { if (!lvEl) { ro.disconnect(); return; } const r = en[0].contentRect;
       if (lw && lh && (r.width !== lw || r.height !== lh)) { LV.x += (r.width - lw) / 2; LV.y += (r.height - lh) / 2; lvApply(); } lw = r.width; lh = r.height; }); ro.observe($("#lvStage", lvEl)); }
   }
@@ -540,7 +547,7 @@
         <div class="df-gauge ${sc >= 85 ? "good" : sc >= 65 ? "mid" : "low"}"><b>${sc}%</b><span>posture in this simulation</span><i style="width:${sc}%"></i></div>
         <div><b>${CTRL.length - o.size}/${CTRL.length}</b><span>controls in place</span></div><div><b class="${exF ? "bad" : ""}">${exF}</b><span>exposed data flows</span></div><div><b>${F.filter(f => f.data === "act").length}</b><span>execute-access paths</span></div>
       </section>
-      <a class="card lv-cta" href="#/grc/dataflow/live"><span class="lv-cta-dot" aria-hidden="true"></span><div><b>Open the live canvas, full screen</b><small>Laid out like a workflow: stages left to right, every control as a node under the system it protects, moving data, read/write/execute on each path, vendor highlight and a live event log.</small></div><span class="start-arrow" aria-hidden="true">→</span></a>
+      <a class="card lv-cta" href="#/grc/dataflow/live"><span class="lv-cta-dot" aria-hidden="true"></span><div><b>Open the architecture canvas, full screen</b><small>Laid out like a workflow: stages left to right, every control under the system it protects and on each path in the order it applies (MFA first, then access, then the rest), read/write/execute on each path, and vendor highlight.</small></div><span class="start-arrow" aria-hidden="true">→</span></a>
       <div class="filters df-filt">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<button class="chip ${filt === k ? "on" : ""}" data-dffilt="${k}">${esc(t)}</button>`).join("")}${sel ? `<button class="chip" id="dfClear">Clear selection</button>` : ""}</div>
       <div class="df-layout"><div class="df-canvas">${svg()}</div><aside class="card df-panel" aria-live="polite">${panel()}</aside></div>
       <h2 class="h-section">Controls: switch off to see the effect</h2>
