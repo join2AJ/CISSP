@@ -1805,10 +1805,18 @@
   }
   /* the Learn GRC course and the GRC Manager field guide, private to the owner's account */
   let grcLoading = null;
-  App.loadGrc = () => loadGrc();
-  const loadGrc = () => window.GRC_COURSE && window.GRC_COURSE.length >= 10 && window.GRC_CONTROLS && window.ISO_2022 ? Promise.resolve() : (grcLoading = grcLoading || Promise.all(["grc-course-1", "grc-course-2", "grc-iso", "grc-controls-1", "grc-controls-2", "grc-oracle", "grc-visuals", "grc-briefings", "grc-landscape", "grc-budget", "grc-rooms", "grc-rooms-2", "grc-rooms-3", "grc-rooms-4", "grc-unpack", "grc-folders", "grc-pdfmeta", "grc-dataflow"].map(f => new Promise((ok, no) => {
-    const sc = document.createElement("script"); sc.src = `assets/js/${f}.js?v=${(document.querySelector('script[src*="app.js"]').src.split("v=")[1] || "dev")}`; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc);
-  }))).then(() => { (window.GRC_COURSE || []).sort((a, b) => a.n - b.n); }));   // the two course files can arrive in either order
+  App.loadGrc = page => loadGrc(page);
+  // Each GRC page loads only what it needs: the course core (about 226 KB) plus that page's own tool.
+  const GRC_CORE = ["grc-course-1", "grc-course-2", "grc-iso", "grc-controls-1", "grc-controls-2", "grc-visuals", "grc-briefings"];
+  const ROOMS = ["grc-rooms", "grc-rooms-2", "grc-rooms-3", "grc-rooms-4"];
+  const GRC_EXTRA = { setup: ["grc-oracle"], landscape: ["grc-landscape"], spend: ["grc-landscape"], budget: ["grc-budget"], rooms: ROOMS, favourites: ROOMS,
+    unpack: ["grc-folders", "grc-unpack"], convert: ["grc-folders", "grc-unpack"], folders: ["grc-folders"], pdfmeta: ["grc-folders", "grc-pdfmeta"], dataflow: ["grc-dataflow"] };
+  const grcFiles = {};
+  const grcFile = f => grcFiles[f] || (grcFiles[f] = new Promise((ok, no) => {
+    const sc = document.createElement("script"); sc.src = `assets/js/${f}.js?v=${(document.querySelector('script[src*="app.js"]').src.split("v=")[1] || "dev")}`;
+    sc.onload = ok; sc.onerror = () => { delete grcFiles[f]; sc.remove(); no(new Error(f)); }; document.head.appendChild(sc);
+  }));
+  const loadGrc = page => Promise.all(GRC_CORE.concat(GRC_EXTRA[page] || []).map(grcFile)).then(() => { (window.GRC_COURSE || []).sort((a, b) => a.n - b.n); });   // the two course files can arrive in either order
   let libLoading = null;
   const loadLib = () => window.GRC_LIBRARY ? Promise.resolve() : (libLoading = libLoading || new Promise((ok, no) => {
     const sc = document.createElement("script"); sc.src = `assets/js/grc-library.js?v=${(document.querySelector('script[src*="app.js"]').src.split("v=")[1] || "dev")}`; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc);
@@ -2248,7 +2256,7 @@
         <p class="sub" style="margin:2px 0 0">The role, a skill ladder, 50-term glossary, daily situations, a 20-day plan, your first 90 days and 18 templates. Your checklist is saved on this device.</p></div>
         <a class="btn small ghost" href="grc.html" target="_blank" rel="noopener">Open on its own ↗</a></div>
       <div id="grc-guide"><p class="sub" style="padding:40px 0;text-align:center">Loading the field guide…</p></div></div>`;
-    try { await loadGrc(); } catch (e) { return `<div class="page-narrow"><h1 class="h-display">Couldn’t load the course</h1><p class="lede">Check your connection and try again.</p></div>`; }
+    try { await loadGrc(r.a); } catch (e) { return `<div class="page-narrow"><h1 class="h-display">Couldn’t load the course</h1><p class="lede">Check your connection and try again.</p></div>`; }
     const C = window.GRC_COURSE;
     if (r.a === "library") return grcLibrary(r.b);
     if (r.a === "labs") return grcLabs();
