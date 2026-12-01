@@ -2729,7 +2729,23 @@
   });
   document.addEventListener("click", (e) => { if (!e.target.closest(".nav-group")) closeGroups(); });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost") && !/[?&]nosw/.test(location.search)) {
-    addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    // When a new version is deployed, the new worker takes over; tell the learner and let them reload
+    // instead of quietly running the old code (an installed app can stay open for days).
+    const hadController = !!navigator.serviceWorker.controller;
+    let shown = false;
+    const offerReload = () => {
+      if (shown || !hadController) return; shown = true;
+      const bar = document.createElement("div"); bar.className = "upd-bar"; bar.setAttribute("role", "status");
+      bar.innerHTML = `<span>A new version of LearNtime is ready.</span><button type="button" class="btn small primary">Reload</button><button type="button" class="upd-x" aria-label="Later">×</button>`;
+      bar.querySelector(".primary").addEventListener("click", () => location.reload());
+      bar.querySelector(".upd-x").addEventListener("click", () => bar.remove());
+      document.body.appendChild(bar);
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", offerReload);
+    addEventListener("load", () => navigator.serviceWorker.register("/sw.js").then(reg => {
+      // check for a new version whenever the app comes back to the foreground
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+    }).catch(() => {}));
   }
   let installEvt = null;
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; const b = $("#installBlock"); if (b) b.hidden = false; });

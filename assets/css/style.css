@@ -2555,3 +2555,7 @@ html.df-lock, html.df-lock body { overflow: hidden; }
 .nv-steps li.off::before { border-color: var(--bad); color: var(--bad); } .nv-steps li span { color: var(--muted); font-size: 14px; }
 #lvGates.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 @media (max-width: 760px) { .nv-steps li { grid-template-columns: 28px 1fr; } .nv-steps li span { grid-column: 2; } }
+/* new-version bar */
+.upd-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1200; display: flex; align-items: center; gap: 10px; background: var(--card); color: var(--ink); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 14px; padding: 10px 12px 10px 16px; box-shadow: var(--shadow); font: 15px var(--sans); max-width: calc(100vw - 24px); }
+.upd-x { background: none; border: 0; color: var(--muted); font-size: 22px; min-width: 36px; min-height: 36px; cursor: pointer; }
+@media (max-width: 520px) { .upd-bar { bottom: 10px; font-size: 14px; } }
