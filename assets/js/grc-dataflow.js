@@ -202,34 +202,110 @@
   }
 
 
-  /* ---------- live, full-screen map: pan, zoom, moving data, vendor highlight, details sheet ---------- */
-  const LV = { k: 1, x: 0, y: 0, play: !matchMedia("(prefers-reduced-motion: reduce)").matches, foc: new Set(), sheet: innerWidth > 760, fitted: false };
-  let lvEl = null, lvInert = [];
+  /* ---------- live canvas, laid out like a workflow editor: stages left to right, controls hang under what they protect ---------- */
+  const LV = { k: 1, x: 0, y: 0, play: !matchMedia("(prefers-reduced-motion: reduce)").matches, foc: new Set(), sheet: innerWidth > 760, tab: "details" };
+  let lvEl = null, lvInert = [], lvTimer = null, lvLog = [];
   const VENDORS = NODES.filter(n => n[1] === "v").map(n => n[0]);
-  const ZCOL = { c: "#2f6fb0", s: "#1f5c43", v: "#b8892a", g: "#4f6b5e", x: "#6b4fa0" };
-  const LNH = 68, LW = 1270;
+  const ZCOL = { c: "#2f6fb0", s: "#1f8a5b", v: "#b8892a", g: "#6b7f74", x: "#7a5cc0" };
   const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+  const MH = 72, LW = 2160, LH = 1460;
+  const NCODE = { c1: "IT", c2: "OT", c3: "HY", c4: "PW", c5: "FX", s1: "CO", s3: "AN", s4: "IR", s5: "TI", s6: "JH", g1: "ID", g2: "EM", g3: "HR", g4: "FN", g5: "GR", v1: "SI", v2: "CL", v3: "ED", v4: "OE", v5: "PY", v6: "BK", x1: "CI", x2: "NC", x3: "DP", x4: "CX", x5: "AU" };
+  const KSHORT = { mfa: "MFA and SSO", pam: "PAM vault", seg: "Tenant split", diode: "Data diode", otseg: "OT zones", oem: "OEM access", edr: "EDR", bkp: "Backups", tls: "Encryption", jml: "Joiner-leaver", tprm: "Vendor DPA", log: "Log retention", inc: "IR, 6 hours", enc: "Keys at rest", dlp: "DLP", chg: "Rule changes", res: "India region", aware: "Awareness" };
+  const KCODE = { mfa: "MFA", pam: "PAM", seg: "SEG", diode: "DIO", otseg: "OTZ", oem: "OEM", edr: "EDR", bkp: "BKP", tls: "TLS", jml: "JML", tprm: "DPA", log: "LOG", inc: "IR", enc: "ENC", dlp: "DLP", chg: "CHG", res: "RES", aware: "AWR" };
+  // stages (frames): title, subtitle, x, y, w, h
+  const FRAMES = [
+    ["1 · Client sites", "Where the data starts", 30, 30, 300, 610],
+    ["2 · Collect", "On-site collectors and OT sensors", 370, 30, 320, 610],
+    ["3 · Detect and analyse", "SIEM, threat intel, EDR and backup", 730, 30, 460, 950],
+    ["4 · Respond", "Analysts, cases and privileged access", 1230, 30, 600, 950],
+    ["5 · Report", "Regulators, clients and auditors", 1870, 30, 260, 610],
+    ["Corporate IT and suppliers", "Our own business systems and the vendors they use", 370, 1100, 1760, 340]
+  ];
+  // main nodes: centre x, centre y, width
+  const L = {
+    c1: [180, 130, 220], c2: [180, 230, 220], c3: [180, 330, 220], c4: [180, 430, 220], c5: [180, 530, 220],
+    s1: [530, 330, 250],
+    s5: [840, 130, 200], v3: [1080, 130, 200], v1: [960, 330, 300], v6: [960, 760, 230],
+    s3: [1360, 330, 210], s4: [1680, 330, 210], s6: [1360, 760, 220], v4: [1680, 760, 210],
+    x4: [2000, 130, 210], x1: [2000, 230, 210], x2: [2000, 330, 210], x3: [2000, 430, 210], x5: [2000, 530, 210],
+    g1: [530, 1200, 210], g2: [960, 1200, 220], g4: [1360, 1200, 210], g3: [1680, 1200, 210], g5: [2000, 1200, 210],
+    v2: [1360, 1360, 210], v5: [1680, 1360, 230]
+  };
+  // controls hanging under the system they protect: host, sub-node y, [control, port label]
+  const HOSTS = [
+    ["s1", 520, [["diode", "OT link"], ["tls", "Transport"], ["otseg", "OT zones"]]],
+    ["v1", 520, [["seg", "Tenancy"], ["res", "Residency"], ["enc", "Storage"], ["tprm", "Contract"]]],
+    ["s3", 520, [["mfa", "Sign-in"], ["jml", "Access"], ["aware", "People"]]],
+    ["s4", 520, [["inc", "Reporting"], ["log", "Logging"], ["chg", "Changes"]]],
+    ["s6", 925, [["pam", "Privileged"], ["oem", "Vendors"], ["edr", "Endpoints"]]],
+    ["v6", 925, [["bkp", "Recovery"]]],
+    ["g2", 1360, [["dlp", "Leakage"]]]
+  ];
+  const SUBS = []; HOSTS.forEach(([h, sy, ks]) => { const [hx, hy, hw] = L[h]; ks.forEach(([k, lab], i) => {
+    SUBS.push({ k, host: h, lab, px: hx - hw / 2 + hw * (i + 1) / (ks.length + 1), py: hy + MH / 2, sx: hx + (i - (ks.length - 1) / 2) * 96, sy }); }); });
+  // hand-routed paths for long connections, so they run along the gaps between stages
+  const ROUTE = {
+    f12: [[1215, 760], [1215, 650], [350, 650], [350, 130]],
+    f11: [[1205, 760], [1205, 640], [342, 640], [342, 230]],
+    f14: [[530, 1060], [1222, 1060], [1222, 330]],
+    f23: [[960, 1050], [1850, 1050], [1850, 130]],
+    f22: [[1860, 1200], [1860, 430]]
+  };
+  const anchorS = { f14: "top", f23: "top" };
+  function geom(f) {
+    const [ax, ay, aw] = L[f.from], [bx, by, bw] = L[f.to];
+    if (ROUTE[f.id]) {
+      const S = anchorS[f.id] === "top" ? [ax, ay - MH / 2] : ROUTE[f.id][0][0] < ax ? [ax - aw / 2, ay] : [ax + aw / 2, ay];
+      const last = ROUTE[f.id][ROUTE[f.id].length - 1], T = last[0] < bx ? [bx - bw / 2, by] : [bx + bw / 2, by];
+      const pts = [S].concat(ROUTE[f.id]).concat([T]);
+      let d = `M${S[0]} ${S[1]}`, len = 0; const r = 16;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1], u = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+        const d1 = u(p0, p1), d2 = u(p1, p2), rr = Math.min(r, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 2, Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 2);
+        d += ` L${p1[0] - d1[0] * rr} ${p1[1] - d1[1] * rr} Q${p1[0]} ${p1[1]} ${p1[0] + d2[0] * rr} ${p1[1] + d2[1] * rr}`;
+      }
+      d += ` L${T[0]} ${T[1]}`; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      return { d, len };
+    }
+    const gapF = (bx - bw / 2) - (ax + aw / 2), gapB = (ax - aw / 2) - (bx + bw / 2);
+    if (gapF > 30 || gapB > 30) {
+      const fw = gapF > 30, S = [fw ? ax + aw / 2 : ax - aw / 2, ay], T = [fw ? bx - bw / 2 : bx + bw / 2, by], c = Math.max(50, Math.abs(T[0] - S[0]) / 2) * (fw ? 1 : -1);
+      return { d: `M${S[0]} ${S[1]} C${S[0] + c} ${S[1]}, ${T[0] - c} ${T[1]}, ${T[0]} ${T[1]}`, len: Math.hypot(T[0] - S[0], T[1] - S[1]) * 1.15 };
+    }
+    const down = by > ay, tx = Math.min(bx + bw / 2 - 24, Math.max(bx - bw / 2 + 24, ax)), S = [ax, ay + (down ? MH / 2 : -MH / 2)], T = [tx, by + (down ? -MH / 2 : MH / 2)], c = Math.max(40, Math.abs(T[1] - S[1]) / 2) * (down ? 1 : -1);
+    return { d: `M${S[0]} ${S[1]} C${S[0]} ${S[1] + c}, ${T[0]} ${T[1] - c}, ${T[0]} ${T[1]}`, len: Math.hypot(T[0] - S[0], T[1] - S[1]) * 1.15 };
+  }
 
   function lvSvg() {
-    const parts = f => {
-      const a = pos[f.from], b = pos[f.to], len = Math.hypot(b.x - a.x, b.y - a.y) * 1.15 + 80, dur = Math.max(2.4, len / 115), d = edge(f), c = CLS[f.cls][1], r = f.data === "act" ? 5.5 : 4;
-      const one = (rev, i) => `<circle class="lv-p${rev ? " rev" : ""}" r="${r}" fill="${c}"><animateMotion dur="${dur.toFixed(2)}s" begin="-${(dur * i / 2 + (rev ? dur / 4 : 0)).toFixed(2)}s" repeatCount="indefinite" path="${d}"${rev ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ""}/></circle>`;
-      return one(0, 0) + one(0, 1) + (f.both ? one(1, 0) + one(1, 1) : "");
+    const hasIn = new Set(F.map(f => f.to)), hasOut = new Set(F.map(f => f.from));
+    const parts = (f, g) => {
+      const dur = Math.max(2.2, g.len / 130), c = CLS[f.cls][1], r = f.data === "act" ? 5.5 : 4, n = g.len > 700 ? 3 : 2;
+      const one = (rev, i) => `<circle class="lv-p" r="${r}" fill="${c}"><animateMotion dur="${dur.toFixed(2)}s" begin="-${(dur * i / n + (rev ? dur / (2 * n) : 0)).toFixed(2)}s" repeatCount="indefinite" path="${g.d}"${rev ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ""}/></circle>`;
+      let s = ""; for (let i = 0; i < n; i++) s += one(0, i) + (f.both ? one(1, i) : ""); return s;
     };
-    return `<svg class="lv-svg${LV.play ? "" : " paused"}" id="lvSvg" tabindex="0" role="group" aria-label="Live data flow map. Drag to move, scroll or pinch to zoom, plus and minus keys zoom, arrow keys move, 0 fits the map. Tab to each system and data flow and press Enter for details.">
-      <defs>${Object.entries(CLS).map(([k, [, c]]) => `<marker id="lv-ar-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join("")}</defs>
+    return `<svg class="lv-svg${LV.play ? "" : " paused"}" id="lvSvg" tabindex="0" role="group" aria-label="Live data flow canvas. Drag to move, scroll or pinch to zoom, plus and minus keys zoom, arrow keys move, 0 fits. Tab to each system, control and data flow and press Enter for details.">
+      <defs>${Object.entries(CLS).map(([k, [, c]]) => `<marker id="lv-ar-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join("")}</defs>
       <g id="lvVp">
-      ${["c", "s", "v", "g", "x"].map(z => ZONES.find(q => q[0] === z)).map(([z, t, s]) => `<g class="lv-zone"><rect x="${COLX[z] - NW / 2 - 14}" y="40" width="${NW + 28}" height="${H - 50}" rx="18"/><text x="${COLX[z]}" y="66" text-anchor="middle" style="fill:${ZCOL[z]}">${esc(t)}</text><text x="${COLX[z]}" y="${H - 22}" text-anchor="middle" class="lv-zs">${esc(cut(s, 34))}</text></g>`).join("")}
-      ${F.map(f => { const d = edge(f), pill = `${f.both ? "⇄" : "→"} ${f.acc}`;
+      ${FRAMES.map(([t, s, x, y, w, h]) => `<g class="nv-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/><text x="${x + 18}" y="${y + 30}" class="ft">${esc(t)}</text><text x="${x + 18}" y="${y + 50}" class="fs">${esc(s)}</text></g>`).join("")}
+      ${SUBS.map(s => `<path class="nv-link" data-sl="${s.k}" d="M${s.px} ${s.py} C${s.px} ${s.py + 40}, ${s.sx} ${s.sy - 100}, ${s.sx} ${s.sy - 62}"/>`).join("")}
+      ${F.map(f => { const g = geom(f), pill = `${f.both ? "⇄" : "→"} ${f.acc}`;
         return `<g class="lv-e${f.data === "act" ? " exec" : ""}" data-dff="${f.id}" role="button" tabindex="0" aria-label="${esc(N[f.from].label)} ${f.both ? "and" : "to"} ${esc(N[f.to].label)}: ${esc(DATA[f.data])}, ${CLS[f.cls][0]}, ${f.both ? "both directions" : "one direction"}, ${esc(accWords(f.acc))}">
-          <path class="lv-hit" d="${d}"/><path class="lv-line" d="${d}" stroke="${CLS[f.cls][1]}" marker-end="url(#lv-ar-${f.cls})"${f.both ? ` marker-start="url(#lv-ar-${f.cls})"` : ""}/>
-          ${parts(f)}<g class="lv-pw" data-pf="${f.id}" data-dff="${f.id}"><g class="lv-pill"><rect height="20" rx="10" y="-10"/><text y="4" text-anchor="middle" data-t="${esc(pill)}">${esc(pill)}</text></g>
+          <path class="lv-hit" d="${g.d}"/><path class="lv-line" d="${g.d}" stroke="${CLS[f.cls][1]}" marker-end="url(#lv-ar-${f.cls})"${f.both ? ` marker-start="url(#lv-ar-${f.cls})"` : ""}/>
+          ${parts(f, g)}<g class="lv-pw" data-pf="${f.id}" data-dff="${f.id}"><g class="lv-pill"><rect height="20" rx="10" y="-10"/><text y="4" text-anchor="middle" data-t="${esc(pill)}">${esc(pill)}</text></g>
           <g class="lv-warn"><circle r="9" cy="-20"/><text y="-16" text-anchor="middle">!</text></g></g></g>`; }).join("")}
-      ${NODES.map(n => { const p = pos[n[0]];
-        return `<g class="lv-n k-${n[1]}" data-dfn="${n[0]}" role="button" tabindex="0" aria-label="${esc(n[2])}, ${esc(n[3])}" transform="translate(${p.x - NW / 2} ${p.y - LNH / 2})">
-          <rect class="lv-ring" width="${NW}" height="${LNH}" rx="12"/><rect class="box" width="${NW}" height="${LNH}" rx="12"/><rect class="bar" width="6" height="${LNH - 16}" x="0" y="8" rx="3" style="fill:${ZCOL[n[1]]}"/>
-          <text x="16" y="24" class="t">${esc(cut(n[2], 25))}</text><text x="16" y="41" class="s">${esc(n[3])}</text><text x="16" y="57" class="d">${esc(cut(n[4].split(" ").map(d => DATA[d]).join(", "), 32))}</text>
-          <circle cx="${NW - 12}" cy="12" r="6" class="dot"/></g>`; }).join("")}
+      ${SUBS.map(s => { const k = K[s.k];
+        return `<g class="nv-port" data-sp="${s.k}"><path transform="translate(${s.px} ${s.py})" d="M0 -6 L6 0 L0 6 L-6 0 z"/><text x="${s.sx}" y="${s.sy - 46}" text-anchor="middle">${esc(s.lab)}</text></g>
+          <g class="nv-k" data-dfc="${s.k}" role="button" tabindex="0" aria-label="Control: ${esc(k.name)}" transform="translate(${s.sx} ${s.sy})">
+          <circle class="lv-ring" r="30"/><circle class="box" r="30"/><path class="dm" d="M0 -37 L6 -31 L0 -25 L-6 -31 z"/><text class="code" y="5" text-anchor="middle">${KCODE[s.k]}</text><line class="x" x1="-21" y1="-21" x2="21" y2="21"/>
+          <text class="nm" y="48" text-anchor="middle">${esc(KSHORT[s.k])}</text></g>`; }).join("")}
+      ${NODES.map(n => { const [x, y, w] = L[n[0]], c = ZCOL[n[1]];
+        return `<g class="lv-n k-${n[1]}" data-dfn="${n[0]}" role="button" tabindex="0" aria-label="${esc(n[2])}, ${esc(n[3])}" transform="translate(${x - w / 2} ${y - MH / 2})">
+          ${n[1] === "c" ? `<text class="trig" x="-22" y="${MH / 2 + 6}" aria-hidden="true">⚡</text>` : ""}
+          <rect class="lv-ring" width="${w}" height="${MH}" rx="12"/><rect class="box" width="${w}" height="${MH}" rx="12"/>
+          <rect class="ico" x="12" y="12" width="48" height="48" rx="11" style="fill:${c}"/><text class="code" x="36" y="42" text-anchor="middle">${NCODE[n[0]]}</text>
+          <text x="72" y="32" class="t">${esc(cut(n[2], Math.floor((w - 80) / 7.6)))}</text><text x="72" y="52" class="s">${esc(n[3])}</text>
+          ${hasIn.has(n[0]) ? `<rect class="pin" x="-5" y="${MH / 2 - 7}" width="9" height="14" rx="2"/>` : ""}${hasOut.has(n[0]) ? `<circle class="pout" cx="${w}" cy="${MH / 2}" r="6"/>` : ""}
+          <circle cx="${w - 12}" cy="12" r="6" class="dot"/></g>`; }).join("")}
       <g id="lvTop"></g></g></svg>`;
   }
 
@@ -244,25 +320,40 @@
         ${miss.length ? `<p class="df-alert">Missing in your simulation: ${miss.map(k => esc(K[k].name)).join(", ")}.</p>` : ""}
         <h4>Controls protecting it</h4><div class="df-chips">${chipsFor(ks, o)}</div></article>`; }).join("")}</div>`;
   }
-
-  function lvBody() {
-    if (sel) return `<div class="lv-one">${panel()}</div>`;
+  const ctrlDesign = k => { const s = SUBS.find(x => x.k === k); return s ? `<p class="nv-design"><b>Where it sits in this design:</b> attached to <button type="button" class="df-link" data-dfn="${s.host}">${esc(N[s.host].label)}</button> at its <b>${esc(s.lab)}</b> point. Code on the canvas: <b>${KCODE[k]}</b>.</p>` : ""; };
+  function lvDetails() {
+    if (sel) return `<div class="lv-one">${panel()}${sel.t === "k" ? ctrlDesign(sel.id) : ""}</div>`;
     if (LV.foc.size) return vendSummary();
-    return `<h3>Tap a system, a moving arrow or a vendor above</h3><p>Moving dots show which way data travels; arrows with two heads move data both ways. Each label says what rights the path gives: <b>R</b> read, <b>W</b> write, <b>X</b> execute. Pick one or more vendors at the top to light up everything they send and receive (marked IN and OUT). Turn controls off from <b>Controls</b> to see what becomes exposed.</p>`;
+    return `<h3>How to read this canvas</h3><p>Read it left to right, like a workflow: <b>client sites</b> send data to our <b>collectors</b>, the <b>SIEM</b> analyses it, <b>analysts</b> respond and <b>report</b>. Corporate systems and their suppliers sit underneath.</p>
+      <p>The <b>round nodes</b> hanging under a system are its <b>controls</b> (MFA, PAM, DLP and others), attached at a labelled point the way a workflow editor attaches a model or a tool. Tap one to see why it's there, what it solves, what happens without it and what can compensate. Switch them off in the <b>Controls</b> tab.</p>
+      <p>Moving dots show data travelling; a two-headed arrow moves data both ways. Labels give the rights on each path: <b>R</b> read, <b>W</b> write, <b>X</b> execute. Pick vendors at the top to light up their data in and out. The <b>Live log</b> tab shows simulated events flowing through the design.</p>`;
   }
+  function lvCtlTab() {
+    const o = off();
+    return `<p class="hint" style="margin-top:0">Each control is a round node on the canvas. Switch one off to see which flows and systems become exposed; tap its name for the full story.</p>
+      <div class="df-ctrls">${CTRL.map(c => `<div class="df-ctrl ${o.has(c[0]) ? "off" : ""}"><button type="button" class="df-cname" data-dfsel="${c[0]}"><span class="nv-code">${KCODE[c[0]]}</span> ${esc(c[1])}<small>${esc(c[2])} · weight ${c[3]} · ${F.filter(f => f.ctrl.includes(c[0])).length} flows</small></button>
+        <label class="df-sw"><input type="checkbox" data-dftog="${c[0]}" ${o.has(c[0]) ? "" : "checked"} aria-label="${esc(c[1])} in place"><span></span></label></div>`).join("")}</div>
+      ${o.size ? `<p><button type="button" class="btn small" id="lvReset">Put all controls back</button></p>` : ""}`;
+  }
+  const logRow = e => { const f = F.find(x => x.id === e.f); return `<li class="${e.ex ? "ex" : ""}"><button type="button" class="df-link" data-dff="${f.id}"><time>${e.t}</time> ${esc(N[f.from].label)} ${f.both ? "⇄" : "→"} ${esc(N[f.to].label)}</button><span>${esc(DATA[f.data])} · ${e.sz} · ${esc(f.acc)}${e.ex ? " · ⚠ unprotected path" : ""}</span></li>`; };
+  function lvLogTab() {
+    return `<p class="hint" style="margin-top:0"><b>Simulated events</b>, not real traffic: a new event every second or so, picked from the flows on screen. Tap one to inspect its path. ${LV.play ? "" : "The log is paused; press Play."}</p>
+      <ol class="nv-log" id="lvLogList">${lvLog.map(logRow).join("") || `<li class="hint">Waiting for the first event…</li>`}</ol>`;
+  }
+  function lvBody() { return LV.tab === "log" ? lvLogTab() : LV.tab === "ctl" ? lvCtlTab() : lvDetails(); }
 
   function lvPaint() {
     if (!lvEl) return;
     const o = off(), Hs = new Set(LV.foc); if (sel && sel.t === "n") Hs.add(sel.id);
-    const kf = sel && sel.t === "k" ? sel.id : null, ff = sel && sel.t === "f" ? sel.id : null, any = Hs.size || kf || ff, litN = new Set(Hs);
+    const kf = sel && sel.t === "k" ? sel.id : null, ff = sel && sel.t === "f" ? sel.id : null, any = Hs.size || kf || ff, litN = new Set(Hs), litK = new Set(kf ? [kf] : []);
+    if (kf) { const s = SUBS.find(x => x.k === kf); if (s) litN.add(s.host); }
     F.forEach(f => {
       const g = lvEl.querySelector(`.lv-e[data-dff="${f.id}"]`); if (!g) return;
       const vis = filt === "all" || f.data === filt || ff === f.id;
       const fin = Hs.has(f.to) && !Hs.has(f.from), fout = Hs.has(f.from) && !Hs.has(f.to), inner = Hs.has(f.from) && Hs.has(f.to);
       const lit = !any || fin || fout || inner || (kf && f.ctrl.includes(kf)) || ff === f.id;
-      if (any && lit && vis) { litN.add(f.from); litN.add(f.to); }
+      if (any && lit && vis) { litN.add(f.from); litN.add(f.to); f.ctrl.forEach(k => litK.add(k)); }
       g.classList.toggle("hide", !vis); g.classList.toggle("dim", !lit); g.classList.toggle("on", !!any && lit); g.classList.toggle("exposed", exposedFlow(f, o));
-      g.classList.toggle("in", fin); g.classList.toggle("out", fout);
       const pw = lvEl.querySelector(`.lv-pw[data-pf="${f.id}"]`);
       pw.setAttribute("class", "lv-pw" + (vis ? "" : " hide") + (lit ? "" : " dim") + (any && lit ? " on" : "") + (fin ? " in" : "") + (fout ? " out" : "") + (exposedFlow(f, o) ? " exposed" : ""));
       const t = pw.querySelector(".lv-pill text"), rc = pw.querySelector(".lv-pill rect");
@@ -270,33 +361,46 @@
       let w = 60; try { w = t.getComputedTextLength() + 16; } catch (e) { /* not rendered yet */ } rc.setAttribute("width", w); rc.setAttribute("x", -w / 2);
     });
     NODES.forEach(n => { const g = lvEl.querySelector(`.lv-n[data-dfn="${n[0]}"]`); if (!g) return; const ex = nodeCtrls(n[0]).some(k => o.has(k));
-      g.classList.toggle("dim", !!any && !litN.has(n[0])); g.classList.toggle("on", Hs.has(n[0])); g.classList.toggle("exposed", ex);
-      g.setAttribute("aria-pressed", Hs.has(n[0]) ? "true" : "false"); });
+      g.classList.toggle("dim", !!any && !litN.has(n[0])); g.classList.toggle("on", Hs.has(n[0])); g.classList.toggle("exposed", ex); g.setAttribute("aria-pressed", Hs.has(n[0]) ? "true" : "false"); });
+    SUBS.forEach(s => { const g = lvEl.querySelector(`.nv-k[data-dfc="${s.k}"]`), dim = !!any && !litK.has(s.k) && !litN.has(s.host);
+      g.classList.toggle("off", o.has(s.k)); g.classList.toggle("on", kf === s.k); g.classList.toggle("dim", dim);
+      g.setAttribute("aria-label", `Control: ${K[s.k].name}, ${o.has(s.k) ? "removed" : "in place"}`);
+      lvEl.querySelector(`.nv-link[data-sl="${s.k}"]`).setAttribute("class", "nv-link" + (dim ? " dim" : "") + (o.has(s.k) ? " off" : "") + (kf === s.k ? " on" : ""));
+      lvEl.querySelector(`.nv-port[data-sp="${s.k}"]`).classList.toggle("dim", dim); });
     const sc = score(o), exF = F.filter(f => exposedFlow(f, o)).length;
     $("#lvKpi", lvEl).innerHTML = `<span><b class="${sc < 85 ? "bad" : ""}">${sc}%</b> posture</span><span><b>${CTRL.length - o.size}/${CTRL.length}</b> controls</span><span><b class="${exF ? "bad" : ""}">${exF}</b> exposed flows</span>`;
-    $("#lvCtlN", lvEl).textContent = `${CTRL.length - o.size}/${CTRL.length}`;
     $$("[data-dfv]", lvEl).forEach(b => { const on = LV.foc.has(b.dataset.dfv); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    $$("[data-dftog]", lvEl).forEach(c => { c.checked = !o.has(c.dataset.dftog); c.closest(".df-ctrl").classList.toggle("off", o.has(c.dataset.dftog)); });
-    const cv = $("#lvClearV", lvEl); cv.hidden = !LV.foc.size && !sel;
+    $("#lvClearV", lvEl).hidden = !LV.foc.size && !sel;
+    $$("[data-lvtab]", lvEl).forEach(b => b.setAttribute("aria-selected", b.dataset.lvtab === LV.tab));
     $("#lvBody", lvEl).innerHTML = lvBody();
     $("#lvSheet", lvEl).classList.toggle("closed", !LV.sheet);
-    const st2 = $("#lvSheetT", lvEl); st2.setAttribute("aria-expanded", LV.sheet); st2.querySelector("b").textContent = sel ? (sel.t === "n" ? N[sel.id].label : sel.t === "f" ? `${N[F.find(f => f.id === sel.id).from].label} ${F.find(f => f.id === sel.id).both ? "⇄" : "→"} ${N[F.find(f => f.id === sel.id).to].label}` : K[sel.id].name) : LV.foc.size ? `${LV.foc.size} vendor${LV.foc.size > 1 ? "s" : ""} highlighted` : "How to read this map";
+    $("#lvSheetT", lvEl).setAttribute("aria-expanded", LV.sheet);
+    $("#lvSel", lvEl).textContent = sel ? (sel.t === "n" ? N[sel.id].label : sel.t === "f" ? (f => `${N[f.from].label} ${f.both ? "⇄" : "→"} ${N[f.to].label}`)(F.find(f => f.id === sel.id)) : K[sel.id].name) : LV.foc.size ? `${LV.foc.size} vendor${LV.foc.size > 1 ? "s" : ""} highlighted` : "";
+  }
+
+  // simulated live events: pulse a path and add a log line
+  function lvTick() {
+    if (!lvEl || !LV.play) return;
+    const o = off(), pool = F.filter(f => { const g = lvEl.querySelector(`.lv-e[data-dff="${f.id}"]`); return g && !g.classList.contains("hide") && !g.classList.contains("dim"); });
+    if (!pool.length) return;
+    const f = pool[Math.floor(Math.random() * pool.length)], d = new Date(), pad = n => String(n).padStart(2, "0");
+    const kb = f.data === "act" ? 1 + Math.random() * 8 : f.data === "logs" || f.data === "ot" ? 200 + Math.random() * 4000 : 20 + Math.random() * 900;
+    const e = { f: f.id, t: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, sz: kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB", ex: exposedFlow(f, o) };
+    lvLog.unshift(e); lvLog = lvLog.slice(0, 60);
+    const g = lvEl.querySelector(`.lv-e[data-dff="${f.id}"]`); g.classList.remove("pulse"); void g.getBBox(); g.classList.add("pulse"); setTimeout(() => g.classList.remove("pulse"), 1200);
+    const list = $("#lvLogList", lvEl); if (list && LV.tab === "log") { const h = list.querySelector("li.hint"); if (h) h.remove(); list.insertAdjacentHTML("afterbegin", logRow(e)); while (list.children.length > 60) list.lastElementChild.remove(); }
+    const cnt = $("#lvLogN", lvEl); if (cnt) cnt.textContent = lvLog.length;
   }
 
   function lvOpen() {
     lvClose(true);
-    const o = off();
-    lvEl = document.createElement("div"); lvEl.className = "df-live"; lvEl.setAttribute("role", "dialog"); lvEl.setAttribute("aria-modal", "true"); lvEl.setAttribute("aria-label", "Live data flow map");
+    lvEl = document.createElement("div"); lvEl.className = "df-live"; lvEl.setAttribute("role", "dialog"); lvEl.setAttribute("aria-modal", "true"); lvEl.setAttribute("aria-label", "Live data flow canvas");
+    const playLbl = () => LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`;
     lvEl.innerHTML = `<header class="lv-bar">
-        <a class="lv-btn" id="lvClose" href="#/grc/dataflow" aria-label="Close the live map">←<span class="lv-wide"> Back</span></a>
-        <h1>Live data flow <em>map</em><small>Assumed design for a GRAMAX-style SOC</small></h1>
+        <a class="lv-btn" id="lvClose" href="#/grc/dataflow" aria-label="Close the live canvas">←<span class="lv-wide"> Back</span></a>
+        <h1>GRAMAX-style SOC <em>· live</em><small>Assumed design · data flows and the controls on them</small></h1>
         <div class="lv-kpi" id="lvKpi"></div>
-        <details class="lv-ctl"><summary class="lv-btn"><span class="lv-wide">Controls </span><span class="lv-narrow" aria-hidden="true">⚙ </span><b id="lvCtlN"></b></summary><div class="lv-ctl-list">
-          <p class="hint">Switch a control off to see which flows and systems become exposed. Tap its name for the full story.</p>
-          ${CTRL.map(c => `<div class="df-ctrl ${o.has(c[0]) ? "off" : ""}"><button type="button" class="df-cname" data-dfsel="${c[0]}">${esc(c[1])}<small>${esc(c[2])} · weight ${c[3]}</small></button><label class="df-sw"><input type="checkbox" data-dftog="${c[0]}" aria-label="${esc(c[1])} in place"><span></span></label></div>`).join("")}
-          <button type="button" class="btn small" id="lvReset">Put all controls back</button></div></details>
-        <div class="lv-zoom" role="group" aria-label="Zoom"><button type="button" class="lv-btn" id="lvOut" aria-label="Zoom out">−</button><output id="lvZ">100%</output><button type="button" class="lv-btn" id="lvIn" aria-label="Zoom in">+</button><button type="button" class="lv-btn" id="lvFit">Fit</button></div>
-        <button type="button" class="lv-btn" id="lvPlay" aria-pressed="${LV.play}" aria-label="${LV.play ? "Pause the animation" : "Play the animation"}">${LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`}</button>
+        <button type="button" class="lv-btn" id="lvPlay" aria-pressed="${LV.play}" aria-label="${LV.play ? "Pause the animation" : "Play the animation"}">${playLbl()}</button>
         ${lvEl.requestFullscreen ? `<button type="button" class="lv-btn" id="lvFs" aria-label="Full screen">⛶</button>` : ""}
       </header>
       <div class="lv-row" role="group" aria-label="Highlight vendors"><span class="lbl">Highlight vendors</span>
@@ -304,16 +408,23 @@
         <button type="button" class="chip" id="lvClearV">Clear</button>
         <label class="lv-sel"><span class="lbl">Data</span><select id="lvData" aria-label="Show data type">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<option value="${k}" ${filt === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
       <div class="lv-stage" id="lvStage">${lvSvg()}
-        <details class="lv-legend" ${innerWidth > 760 ? "open" : ""}><summary>Key</summary><div>${Object.values(CLS).map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i class="lv-dash"></i>Execute</span><span>→ one way</span><span>⇄ both ways</span><span><b>R</b> read <b>W</b> write <b>X</b> execute</span></div></details>
+        <div class="nv-tools" role="group" aria-label="Zoom"><button type="button" class="lv-btn" id="lvFit" aria-label="Fit to screen" title="Fit">⤢</button><button type="button" class="lv-btn" id="lvIn" aria-label="Zoom in" title="Zoom in">+</button><button type="button" class="lv-btn" id="lvOut" aria-label="Zoom out" title="Zoom out">−</button><output id="lvZ">100%</output></div>
+        <details class="lv-legend nv-key"><summary>Key</summary><div>${Object.values(CLS).map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i class="lv-dash"></i>Execute</span><span>→ one way</span><span>⇄ both ways</span><span><b>R</b> read <b>W</b> write <b>X</b> execute</span><span><i class="nv-kdot"></i>Control (tap it)</span></div></details>
         <p class="lv-hint">Drag to move · scroll or pinch to zoom</p></div>
-      <section class="lv-sheet" id="lvSheet" aria-labelledby="lvSheetH"><h2 class="sr-only" id="lvSheetH">Details</h2><button type="button" class="lv-sheet-h" id="lvSheetT" aria-controls="lvBody" aria-expanded="true"><span class="kicker">Details</span><b></b><span class="lv-chev" aria-hidden="true">▾</span></button><div class="lv-body" id="lvBody" aria-live="polite"></div></section>`;
+      <section class="lv-sheet" id="lvSheet" aria-labelledby="lvSheetH"><h2 class="sr-only" id="lvSheetH">Details</h2>
+        <div class="nv-tabs"><div role="tablist" aria-label="Panel">
+          <button type="button" role="tab" data-lvtab="details" aria-controls="lvBody">Details</button><button type="button" role="tab" data-lvtab="log" aria-controls="lvBody">Live log <span class="nv-n" id="lvLogN">${lvLog.length}</span></button><button type="button" role="tab" data-lvtab="ctl" aria-controls="lvBody">Controls</button></div>
+          <b id="lvSel" class="nv-sel"></b><button type="button" class="lv-btn nv-chev" id="lvSheetT" aria-controls="lvBody" aria-expanded="true" aria-label="Show or hide the panel">▾</button></div>
+        <div class="lv-body" id="lvBody" role="tabpanel" aria-live="polite"></div></section>`;
     document.body.appendChild(lvEl);
     lvInert = [...document.body.children].filter(el => el !== lvEl && !el.inert); lvInert.forEach(el => { el.inert = true; });
     document.documentElement.classList.add("df-lock");
     lvBind(); lvPaint();
-    requestAnimationFrame(() => { lvFit(); lvPaint(); const c = $("#lvClose", lvEl); if (c) c.focus(); });
+    requestAnimationFrame(() => { lvFit(); lvPaint(); const c = $("#lvClose", lvEl); if (c) c.focus(); setTimeout(() => { if (lvEl) lvFit(); }, 350); });
+    clearInterval(lvTimer); lvTimer = setInterval(lvTick, 1300);
   }
-  function lvClose(quiet) {
+  function lvClose() {
+    clearInterval(lvTimer); lvTimer = null;
     if (!lvEl) return; lvEl.remove(); lvEl = null; lvInert.forEach(el => { el.inert = false; }); lvInert = [];
     document.documentElement.classList.remove("df-lock"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -327,29 +438,28 @@
     $("#lvZ", lvEl).textContent = Math.round(LV.k * 100) + "%";
   }
   function lvZoom(f, cx, cy) {
-    const s = $("#lvSvg", lvEl).getBoundingClientRect(), k2 = Math.min(3, Math.max(0.2, LV.k * f));
+    const s = $("#lvSvg", lvEl).getBoundingClientRect(), k2 = Math.min(3, Math.max(0.15, LV.k * f));
     if (cx == null) { cx = s.width / 2; cy = s.height / 2; }
     LV.x = cx - (cx - LV.x) * k2 / LV.k; LV.y = cy - (cy - LV.y) * k2 / LV.k; LV.k = k2; lvApply();
   }
   function lvFit() {
     const s = $("#lvSvg", lvEl).getBoundingClientRect(); if (!s.width) return;
-    const fk = Math.min(s.width / LW, s.height / (H - 20)) * 0.97;
-    if (fk >= 0.5) { LV.k = fk; LV.x = (s.width - LW * fk) / 2; LV.y = (s.height - (H - 20) * fk) / 2 - 20 * fk; }
-    else { LV.k = Math.min(0.6, s.height / (H - 20)); LV.x = 8; LV.y = Math.max(4, (s.height - (H - 20) * LV.k) / 2) - 30 * LV.k; }
+    const fk = Math.min(s.width / (LW + 40), s.height / (LH + 40));
+    if (fk >= 0.32) { LV.k = fk; LV.x = (s.width - LW * fk) / 2; LV.y = (s.height - LH * fk) / 2; }
+    else { LV.k = Math.max(0.32, Math.min(0.45, s.height / 700)); LV.x = 8; LV.y = 8 - 20 * LV.k; } // small screens: start at the client sites
     lvApply();
   }
-  function lvPills() { // put each label at the middle of its curve, on a layer above the boxes
+  function lvPills() {
     const top = $("#lvTop", lvEl);
-    $$(".lv-e", lvEl).forEach(g => { const p = g.querySelector(".lv-line"), L = p.getTotalLength(), m = p.getPointAtLength(L / 2), pw = g.querySelector(".lv-pw"); if (!pw) return;
+    $$(".lv-e", lvEl).forEach(g => { const p = g.querySelector(".lv-line"), L2 = p.getTotalLength(), m = p.getPointAtLength(L2 / 2), pw = g.querySelector(".lv-pw"); if (!pw) return;
       pw.setAttribute("transform", `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`); top.appendChild(pw); });
   }
 
   function lvBind() {
     const svgEl = $("#lvSvg", lvEl);
     lvPills();
-    const pickL = s => { sel = sel && sel.t === s.t && sel.id === s.id ? null : s; if (sel) LV.sheet = true; lvPaint(); };
+    const pickL = s => { sel = sel && sel.t === s.t && sel.id === s.id ? null : s; if (sel) { LV.sheet = true; LV.tab = "details"; } lvPaint(); };
     const tog = id => { const s = st(), o = new Set(s.off); if (o.has(id)) o.delete(id); else o.add(id); s.off = [...o]; A.save(); };
-    // canvas: drag to pan, wheel or pinch to zoom, click to select
     const pts = new Map(); let drag = null, moved = false, pinch = null;
     svgEl.addEventListener("pointerdown", e => {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -369,27 +479,28 @@
     svgEl.addEventListener("wheel", e => { e.preventDefault(); const r = svgEl.getBoundingClientRect();
       if (e.shiftKey) { LV.x -= e.deltaY; lvApply(); return; }
       lvZoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    const hit = t => { const n = t.closest("[data-dfn]"), c = t.closest("[data-dfc]"), f = t.closest("[data-dff]"); return n ? { t: "n", id: n.dataset.dfn } : c ? { t: "k", id: c.dataset.dfc } : f ? { t: "f", id: f.dataset.dff } : null; };
     svgEl.addEventListener("click", e => {
       if (moved) { moved = false; return; }
-      const n = e.target.closest("[data-dfn]"), f = e.target.closest("[data-dff]");
-      if (n) { const id = n.dataset.dfn; if (e.shiftKey || e.ctrlKey || e.metaKey) { if (LV.foc.has(id)) LV.foc.delete(id); else LV.foc.add(id); sel = null; LV.sheet = true; lvPaint(); } else pickL({ t: "n", id }); }
-      else if (f) pickL({ t: "f", id: f.dataset.dff });
+      const h = hit(e.target);
+      if (h && h.t === "n" && (e.shiftKey || e.ctrlKey || e.metaKey)) { if (LV.foc.has(h.id)) LV.foc.delete(h.id); else LV.foc.add(h.id); sel = null; LV.sheet = true; LV.tab = "details"; lvPaint(); }
+      else if (h) pickL(h);
       else if (sel) { sel = null; lvPaint(); }
     });
     svgEl.addEventListener("keydown", e => {
-      const n = e.target.closest && e.target.closest("[data-dfn]"), f = e.target.closest && e.target.closest("[data-dff]");
-      if ((e.key === "Enter" || e.key === " ") && (n || f)) { e.preventDefault(); pickL(n ? { t: "n", id: n.dataset.dfn } : { t: "f", id: f.dataset.dff }); return; }
+      const h = e.target !== svgEl && e.target.closest ? hit(e.target) : null;
+      if ((e.key === "Enter" || e.key === " ") && h) { e.preventDefault(); pickL(h); return; }
       const step = 60, k = e.key;
       if (k === "+" || k === "=") lvZoom(1.2); else if (k === "-" || k === "_") lvZoom(1 / 1.2); else if (k === "0") lvFit();
       else if (e.target === svgEl && /^Arrow/.test(k)) { if (k === "ArrowLeft") LV.x += step; if (k === "ArrowRight") LV.x -= step; if (k === "ArrowUp") LV.y += step; if (k === "ArrowDown") LV.y -= step; lvApply(); }
       else return; e.preventDefault();
     });
-    // toolbar, vendor chips, sheet
     lvEl.addEventListener("click", e => {
       if (svgEl.contains(e.target)) return;
       const t = e.target.closest("button, a"); if (!t) return;
-      if (t.dataset.dfv) { const id = t.dataset.dfv; if (LV.foc.has(id)) LV.foc.delete(id); else LV.foc.add(id); sel = null; LV.sheet = true; lvPaint(); return; }
-      if (t.dataset.dfsel) { t.closest("details").open = false; pickL({ t: "k", id: t.dataset.dfsel }); return; }
+      if (t.dataset.lvtab) { LV.tab = t.dataset.lvtab; LV.sheet = true; lvPaint(); return; }
+      if (t.dataset.dfv) { const id = t.dataset.dfv; if (LV.foc.has(id)) LV.foc.delete(id); else LV.foc.add(id); sel = null; LV.sheet = true; LV.tab = "details"; lvPaint(); return; }
+      if (t.dataset.dfsel) { pickL({ t: "k", id: t.dataset.dfsel }); return; }
       if (t.dataset.dfk) { if (t.classList.contains("df-chip")) pickL({ t: "k", id: t.dataset.dfk }); else { tog(t.dataset.dfk); lvPaint(); } return; }
       if (t.dataset.dff) { pickL({ t: "f", id: t.dataset.dff }); return; }
       if (t.dataset.dfn) { pickL({ t: "n", id: t.dataset.dfn }); return; }
@@ -400,21 +511,23 @@
         case "lvSheetT": LV.sheet = !LV.sheet; lvPaint(); break;
         case "lvFs": if (document.fullscreenElement) document.exitFullscreen(); else lvEl.requestFullscreen().catch(() => {}); break;
         case "lvPlay": LV.play = !LV.play; if (LV.play) svgEl.unpauseAnimations(); else svgEl.pauseAnimations(); svgEl.classList.toggle("paused", !LV.play);
-          t.setAttribute("aria-pressed", LV.play); t.innerHTML = LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`; t.setAttribute("aria-label", LV.play ? "Pause the animation" : "Play the animation"); break;
+          t.setAttribute("aria-pressed", LV.play); t.setAttribute("aria-label", LV.play ? "Pause the animation" : "Play the animation");
+          t.innerHTML = LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`; if (LV.tab === "log") lvPaint(); break;
       }
     });
     lvEl.addEventListener("change", e => {
       if (e.target.dataset.dftog) { tog(e.target.dataset.dftog); lvPaint(); }
       if (e.target.id === "lvData") { filt = e.target.value; lvPaint(); }
     });
-    lvEl.addEventListener("keydown", e => { if (e.key === "Escape") { const d = $(".lv-ctl[open]", lvEl); if (d) { d.open = false; return; } if (sel || LV.foc.size) { sel = null; LV.foc.clear(); lvPaint(); } else location.hash = "#/grc/dataflow"; } });
+    lvEl.addEventListener("keydown", e => {
+      if (e.key === "Escape") { if (sel || LV.foc.size) { sel = null; LV.foc.clear(); lvPaint(); } else location.hash = "#/grc/dataflow"; return; }
+      const tab = e.target.closest && e.target.closest("[data-lvtab]");
+      if (tab && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const order = ["details", "log", "ctl"], i = order.indexOf(LV.tab); LV.tab = order[(i + (e.key === "ArrowRight" ? 1 : 2)) % 3]; lvPaint(); const nb = lvEl.querySelector(`[data-lvtab="${LV.tab}"]`); if (nb) nb.focus(); }
+    });
     if (!LV.play) svgEl.pauseAnimations();
-    addEventListener("resize", lvOnResize);
-    // when the details sheet opens or closes, keep the map centred in the space that's left
     if (window.ResizeObserver) { let lw = 0, lh = 0; const ro = new ResizeObserver(en => { if (!lvEl) { ro.disconnect(); return; } const r = en[0].contentRect;
       if (lw && lh && (r.width !== lw || r.height !== lh)) { LV.x += (r.width - lw) / 2; LV.y += (r.height - lh) / 2; lvApply(); } lw = r.width; lh = r.height; }); ro.observe($("#lvStage", lvEl)); }
   }
-  const lvOnResize = () => { if (!lvEl) removeEventListener("resize", lvOnResize); };
 
   function view(mode) {
     if (mode === "live") return `<div class="page"><p class="lede">Opening the live map… <a href="#/grc/dataflow">Back to the data flow map</a></p></div>`;
@@ -427,7 +540,7 @@
         <div class="df-gauge ${sc >= 85 ? "good" : sc >= 65 ? "mid" : "low"}"><b>${sc}%</b><span>posture in this simulation</span><i style="width:${sc}%"></i></div>
         <div><b>${CTRL.length - o.size}/${CTRL.length}</b><span>controls in place</span></div><div><b class="${exF ? "bad" : ""}">${exF}</b><span>exposed data flows</span></div><div><b>${F.filter(f => f.data === "act").length}</b><span>execute-access paths</span></div>
       </section>
-      <a class="card lv-cta" href="#/grc/dataflow/live"><span class="lv-cta-dot" aria-hidden="true"></span><div><b>Open the live map, full screen</b><small>Moving data, zoom and pan, read, write and execute on every arrow, highlight one or more vendors and see their data in and out.</small></div><span class="start-arrow" aria-hidden="true">→</span></a>
+      <a class="card lv-cta" href="#/grc/dataflow/live"><span class="lv-cta-dot" aria-hidden="true"></span><div><b>Open the live canvas, full screen</b><small>Laid out like a workflow: stages left to right, every control as a node under the system it protects, moving data, read/write/execute on each path, vendor highlight and a live event log.</small></div><span class="start-arrow" aria-hidden="true">→</span></a>
       <div class="filters df-filt">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<button class="chip ${filt === k ? "on" : ""}" data-dffilt="${k}">${esc(t)}</button>`).join("")}${sel ? `<button class="chip" id="dfClear">Clear selection</button>` : ""}</div>
       <div class="df-layout"><div class="df-canvas">${svg()}</div><aside class="card df-panel" aria-live="polite">${panel()}</aside></div>
       <h2 class="h-section">Controls: switch off to see the effect</h2>
