@@ -43,10 +43,18 @@
         data: { username, full_name, plan: plan || "silver", consent: consent ? "true" : "false" } } }));
     },
     async signIn(identifier, password) {
-      let email = identifier.trim();
+      const email = identifier.trim();
       if (!email.includes("@")) {
-        email = must(await sb.rpc("email_for_login", { p: email }));
-        if (!email) throw new Error("Invalid login credentials");
+        // username sign-in happens on the server, so the email behind a username is never sent to the browser
+        const { data, error } = await sb.functions.invoke("username-login", { body: { username: email, password } });
+        if (error || !data || !data.access_token) {
+          let msg = "Invalid login credentials";
+          try { const j = error && error.context && await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep generic */ }
+          throw new Error(msg);
+        }
+        const r = must(await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }));
+        db.logEvent("user.login", {});
+        return r;
       }
       const r = must(await sb.auth.signInWithPassword({ email, password }));
       db.logEvent("user.login", {});
