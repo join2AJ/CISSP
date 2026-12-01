@@ -101,6 +101,50 @@
   const F = FLOWS.map(f => ({ id: f[0], from: f[1], to: f[2], data: f[3], cls: f[4], how: f[5], ctrl: f[6], why: f[7] }));
   const K = Object.fromEntries(CTRL.map(c => [c[0], { id: c[0], name: c[1], type: c[2], w: c[3], ref: c[4], why: c[5], solves: c[6], removed: c[7], comp: c[8] }]));
   const W = CTRL.reduce((n, c) => n + c[3], 0);
+  // Why each control exists: required by an Act (statutory), by a regulator's rules or directions (regulatory),
+  // or good practice that auditors and clients expect (best practice). [type, basis]
+  const OBL = {
+    tls: ["stat", "DPDP Act 2023 s.8(5): reasonable security safeguards; the DPDP Rules 2025 name encryption"],
+    enc: ["stat", "DPDP Act 2023 s.8(5); the DPDP Rules 2025 name encryption, masking and access control"],
+    tprm: ["stat", "DPDP Act 2023 s.8(2): a Data Processor may be used only under a valid contract"],
+    inc: ["reg", "CERT-In Directions of 28 April 2022: report within 6 hours. Also statutory: DPDP Act s.8(6) breach intimation"],
+    log: ["reg", "CERT-In Directions of 28 April 2022: keep logs for 180 days within India"],
+    res: ["reg", "CERT-In Directions 2022 (logs within Indian jurisdiction); client contracts for data location"],
+    otseg: ["reg", "IT (Information Security Practices and Procedures for Protected System) Rules 2018 for notified CII; IEC 62443 zones and conduits"],
+    mfa: ["bp", "ISO 27001 A.8.5. Regulatory for RBI- and SEBI-regulated clients (SEBI CSCRF, RBI IT directions)"],
+    pam: ["bp", "ISO 27001 A.8.2. SEBI CSCRF expects it at regulated entities"],
+    seg: ["bp", "ISO 27001 A.8.22 and client contracts"],
+    diode: ["bp", "IEC 62443 and NCIIPC guidance for protected systems"],
+    oem: ["bp", "IEC 62443-2-4 and ISO 27001 A.5.21"],
+    edr: ["bp", "ISO 27001 A.8.7 and CERT-In advisories"],
+    bkp: ["bp", "ISO 27001 A.8.13"],
+    jml: ["bp", "ISO 27001 A.5.18 and SOC 2 CC6.2"],
+    dlp: ["bp", "ISO 27001 A.8.12"],
+    chg: ["bp", "ISO 27001 A.8.32"],
+    aware: ["bp", "ISO 27001 A.6.3; CERT-In recommends regular training"]
+  };
+  const OBN = { stat: "Statutory", reg: "Regulatory", bp: "Best practice" };
+  const OBD = { stat: "Required by an Act of Parliament", reg: "Required by a regulator's rules or directions", bp: "Expected by standards, auditors and clients" };
+  // the same controls in the control workbench, so the two tools point at each other
+  const WB = { mfa: ["IAM-05"], pam: ["IAM-04"], seg: ["OPS-07"], diode: ["OT-03"], otseg: ["OT-03"], oem: ["OT-02"], edr: ["OPS-04"], bkp: ["OPS-05"], tls: ["OPS-09"],
+    jml: ["IAM-01", "IAM-02", "IAM-03"], tprm: ["TPR-01", "TPR-02", "TPR-03"], log: ["MON-01"], inc: ["INC-01", "INC-02"], enc: ["OPS-09"], dlp: ["OPS-08"], chg: ["CHG-01"], res: ["GOV-04", "TPR-04"], aware: ["PPL-03"] };
+  const wbLinks = k => (WB[k] || []).map(id => { const c = (window.GRC_CONTROLS || []).find(x => x.id === id); return `<a href="#/grc/controls/${id}">${id}${c ? " " + esc(c.title) : ""}</a>`; }).join(", ");
+  const oblTag = k => `<span class="ob-tag ob-${OBL[k][0]}">${OBN[OBL[k][0]]}</span>`;
+  // whose data each flow carries
+  const SUBJ = { client: "Client / customer data", vendor: "Vendor data", staff: "Employee / staff data" };
+  const FSUB = { f13: "vendor", f16: "vendor", f21: "vendor", f14: "staff", f15: "staff", f22: "staff" };
+  const subjOf = f => f.subj || FSUB[f.id] || "client";
+  const NTYPE = { c: "Client system", s: "Our system", v: "Vendor", g: "Corporate system", x: "Outside party" };
+  const custom = () => { const S = st(); S.custom = S.custom || { nodes: [], flows: [] }; return S.custom; };
+  const initials = t => (t.match(/[A-Za-z0-9]+/g) || ["?"]).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  function syncCustom() {
+    const c = custom();
+    for (let i = F.length - 1; i >= 0; i--) if (F[i].custom) F.splice(i, 1);
+    Object.keys(N).forEach(k => { if (N[k].custom) delete N[k]; });
+    c.nodes.forEach(n => { N[n.id] = { id: n.id, zone: n.type, label: n.label, kind: NTYPE[n.type] + ", added by you", data: [n.data], desc: n.desc || "Added by you.", why: n.why || "Not described yet.", lost: n.lost || "Not described yet.", comp: [], custom: true }; });
+    c.flows.forEach(f => { if (N[f.from] && N[f.to]) F.push(Object.assign({}, f, { how: f.how || "Not described yet.", custom: true, accNote: f.how || "Added by you.", why: f.why || "Added by you." })); });
+  }
+  const allNodes = () => NODES.concat(custom().nodes.map(n => [n.id, n.type, n.label, NTYPE[n.type], n.data]));
 
   // direction and rights on each path: [both ways, rights the path gives, plain note]
   const FX = {
@@ -212,11 +256,11 @@
         <dl class="df-dl"><dt>Data</dt><dd>${esc(DATA[f.data])}</dd><dt>How</dt><dd>${esc(f.how)}</dd><dt>Why it matters</dt><dd>${esc(f.why)}</dd>
         <dt>Direction and rights</dt><dd><b>${f.both ? "Both directions" : "One direction"} · ${esc(accWords(f.acc))}.</b> ${esc(f.accNote)}</dd></dl>
         ${miss.length ? `<p class="df-alert">Exposed in your simulation: ${miss.map(k => esc(K[k].name)).join(", ")} removed. ${miss.map(k => esc(K[k].removed)).join(" ")}</p>` : `<p class="df-ok">All its controls are in place.</p>`}
-        <h4>Controls in the order they apply</h4><ol class="nv-steps">${ordered(f.ctrl).map(k => `<li class="${o.has(k) ? "off" : ""}"><button type="button" class="df-chip ${o.has(k) ? "off" : ""}" data-dfk="${k}">${o.has(k) ? "✗ " : "✓ "}${esc(K[k].name)}</button><span>${esc(STEP[k])}</span></li>`).join("")}</ol>`; }
+        <h4>Controls in the order they apply</h4><ol class="nv-steps">${ordered(f.ctrl).map(k => `<li class="${o.has(k) ? "off" : ""}"><button type="button" class="df-chip ${o.has(k) ? "off" : ""}" data-dfk="${k}">${o.has(k) ? "✗ " : "✓ "}${esc(K[k].name)}</button><span>${oblTag(k)} ${esc(STEP[k])}</span></li>`).join("")}</ol>`; }
     const k = K[sel.id], fl = F.filter(f => f.ctrl.includes(k.id)), nodes = [...new Set(fl.flatMap(f => [f.from, f.to]))], now = score(o), o2 = new Set(o); if (o2.has(k.id)) o2.delete(k.id); else o2.add(k.id);
     const after = score(o2), wasOff = o.has(k.id);
-    return `<span class="kicker">Control · ${esc(k.type)} · workbench ${esc(k.ref)}</span><h3>${esc(k.name)}</h3>
-      <dl class="df-dl"><dt>Why it's here</dt><dd>${esc(k.why)}</dd><dt>Problem it solves</dt><dd>${esc(k.solves)}</dd><dt>If it's removed</dt><dd>${esc(k.removed)}</dd>
+    return `<span class="kicker">Control · ${esc(k.type)}</span><h3>${esc(k.name)} ${oblTag(k.id)}</h3>
+      <dl class="df-dl"><dt>Obligation</dt><dd><b>${OBN[OBL[k.id][0]]}:</b> ${esc(OBL[k.id][1])}.</dd><dt>In the control workbench</dt><dd>${wbLinks(k.id)}</dd><dt>Why it's here</dt><dd>${esc(k.why)}</dd><dt>Problem it solves</dt><dd>${esc(k.solves)}</dd><dt>If it's removed</dt><dd>${esc(k.removed)}</dd>
       <dt>How much less secure</dt><dd>Posture ${wasOff ? `would rise from <b>${now}%</b> to <b>${after}%</b> if you put it back` : `drops from <b>${now}%</b> to <b>${after}%</b> (−${now - after} points)`}; <b>${fl.length}</b> data flow${fl.length === 1 ? "" : "s"} and <b>${nodes.length}</b> systems lose this protection.</dd>
       <dt>Compensating controls</dt><dd><ul>${k.comp.map(c => `<li>${esc(c)}</li>`).join("")}</ul></dd></dl>
       <button type="button" class="btn small ${wasOff ? "primary" : ""}" data-dfk="${k.id}">${wasOff ? "Put it back" : "Simulate removing it"}</button>
@@ -226,54 +270,65 @@
 
   /* ---------- live canvas, laid out like a workflow editor: stages left to right, controls hang under what they protect ---------- */
   const LV = { k: 1, x: 0, y: 0, foc: new Set(), sheet: innerWidth > 760, tab: "details", gates: false };
-  let lvEl = null, lvInert = [];
-  const VENDORS = NODES.filter(n => n[1] === "v").map(n => n[0]);
+  let lvEl = null, lvInert = [], subj = "all";
+  const vendorIds = () => allNodes().filter(n => n[1] === "v").map(n => n[0]);
   const ZCOL = { c: "#2f6fb0", s: "#1f8a5b", v: "#b8892a", g: "#6b7f74", x: "#7a5cc0" };
   const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
-  const MH = 72, LW = 2160, LH = 1460;
+  const MH = 72, LW = 2160;
   const NCODE = { c1: "IT", c2: "OT", c3: "HY", c4: "PW", c5: "FX", s1: "CO", s3: "AN", s4: "IR", s5: "TI", s6: "JH", g1: "ID", g2: "EM", g3: "HR", g4: "FN", g5: "GR", v1: "SI", v2: "CL", v3: "ED", v4: "OE", v5: "PY", v6: "BK", x1: "CI", x2: "NC", x3: "DP", x4: "CX", x5: "AU" };
   const KSHORT = { mfa: "MFA and SSO", pam: "PAM vault", seg: "Tenant split", diode: "Data diode", otseg: "OT zones", oem: "OEM access", edr: "EDR", bkp: "Backups", tls: "Encryption", jml: "Joiner-leaver", tprm: "Vendor DPA", log: "Log retention", inc: "IR, 6 hours", enc: "Keys at rest", dlp: "DLP", chg: "Rule changes", res: "India region", aware: "Awareness" };
   const KCODE = { mfa: "MFA", pam: "PAM", seg: "SEG", diode: "DIO", otseg: "OTZ", oem: "OEM", edr: "EDR", bkp: "BKP", tls: "TLS", jml: "JML", tprm: "DPA", log: "LOG", inc: "IR", enc: "ENC", dlp: "DLP", chg: "CHG", res: "RES", aware: "AWR" };
-  // stages (frames): title, subtitle, x, y, w, h
-  const FRAMES = [
-    ["1 · Client sites", "Where the data starts", 30, 30, 300, 610],
-    ["2 · Collect", "On-site collectors and OT sensors", 370, 30, 320, 610],
-    ["3 · Detect and analyse", "SIEM, threat intel, EDR and backup", 730, 30, 460, 950],
-    ["4 · Respond", "Analysts, cases and privileged access", 1230, 30, 600, 950],
-    ["5 · Report", "Regulators, clients and auditors", 1870, 30, 260, 610],
-    ["Corporate IT and suppliers", "Our own business systems and the vendors they use", 370, 1100, 1760, 340]
-  ];
-  // main nodes: centre x, centre y, width
-  const L = {
-    c1: [180, 130, 220], c2: [180, 230, 220], c3: [180, 330, 220], c4: [180, 430, 220], c5: [180, 530, 220],
-    s1: [530, 330, 250],
-    s5: [840, 130, 200], v3: [1080, 130, 200], v1: [960, 330, 300], v6: [960, 760, 230],
-    s3: [1360, 330, 210], s4: [1680, 330, 210], s6: [1360, 760, 220], v4: [1680, 760, 210],
-    x4: [2000, 130, 210], x1: [2000, 230, 210], x2: [2000, 330, 210], x3: [2000, 430, 210], x5: [2000, 530, 210],
-    g1: [530, 1200, 210], g2: [960, 1200, 220], g4: [1360, 1200, 210], g3: [1680, 1200, 210], g5: [2000, 1200, 210],
-    v2: [1360, 1360, 210], v5: [1680, 1360, 230]
-  };
-  // controls hanging under the system they protect: host, sub-node y, [control, port label]
+  // Three lanes (whose data) across four stages (what happens to it). Positions are relative to the lane's top.
+  const STAGES = [["1 · Collect", 30, 690], ["2 · Detect and analyse", 730, 1190], ["3 · Respond", 1230, 1830], ["4 · Report", 1870, 2130]];
+  const LANES = [["client", "Client / customer data", "Logs, OT telemetry and incidents from the sites we monitor", 960],
+    ["vendor", "Vendor data", "Who our suppliers are, what they can reach and what we pay them", 260],
+    ["staff", "Employee / staff data", "Identities, HR and payroll records of our own people", 330]];
+  const NL = { c1: ["client", 180, 100, 220], c2: ["client", 180, 200, 220], c3: ["client", 180, 300, 220], c4: ["client", 180, 400, 220], c5: ["client", 180, 500, 220],
+    s1: ["client", 530, 300, 250], s5: ["client", 840, 100, 200], v3: ["client", 1080, 100, 200], v1: ["client", 960, 300, 300], v6: ["client", 960, 730, 230],
+    s3: ["client", 1360, 300, 210], s4: ["client", 1680, 300, 210], s6: ["client", 1360, 730, 220], x4: ["client", 2000, 100, 210], x1: ["client", 2000, 200, 210], x2: ["client", 2000, 300, 210],
+    v4: ["vendor", 180, 120, 220], g4: ["vendor", 530, 120, 210], v2: ["vendor", 850, 120, 210], g5: ["vendor", 1080, 120, 210], x5: ["vendor", 2000, 120, 210],
+    g1: ["staff", 180, 120, 210], g3: ["staff", 530, 120, 210], v5: ["staff", 850, 120, 230], g2: ["staff", 1500, 120, 220], x3: ["staff", 2000, 120, 210] };
   const HOSTS = [
-    ["s1", 520, [["diode", "OT link"], ["tls", "Transport"], ["otseg", "OT zones"]]],
-    ["v1", 520, [["seg", "Tenancy"], ["res", "Residency"], ["enc", "Storage"], ["tprm", "Contract"]]],
-    ["s3", 520, [["mfa", "Sign-in"], ["jml", "Access"], ["aware", "People"]]],
-    ["s4", 520, [["inc", "Reporting"], ["log", "Logging"], ["chg", "Changes"]]],
-    ["s6", 925, [["pam", "Privileged"], ["oem", "Vendors"], ["edr", "Endpoints"]]],
-    ["v6", 925, [["bkp", "Recovery"]]],
-    ["g2", 1360, [["dlp", "Leakage"]]]
+    ["s1", 490, [["diode", "OT link"], ["tls", "Transport"], ["otseg", "OT zones"]]],
+    ["v1", 490, [["seg", "Tenancy"], ["res", "Residency"], ["enc", "Storage"], ["tprm", "Contract"]]],
+    ["s3", 490, [["mfa", "Sign-in"], ["jml", "Access"], ["aware", "People"]]],
+    ["s4", 490, [["inc", "Reporting"], ["log", "Logging"], ["chg", "Changes"]]],
+    ["s6", 895, [["pam", "Privileged"], ["oem", "Vendors"], ["edr", "Endpoints"]]],
+    ["v6", 895, [["bkp", "Recovery"]]],
+    ["g2", 270, [["dlp", "Leakage"]]]
   ];
-  const SUBS = []; HOSTS.forEach(([h, sy, ks]) => { const [hx, hy, hw] = L[h]; ks.forEach(([k, lab], i) => {
-    SUBS.push({ k, host: h, lab, px: hx - hw / 2 + hw * (i + 1) / (ks.length + 1), py: hy + MH / 2, sx: hx + (i - (ks.length - 1) / 2) * 96, sy }); }); });
-  // hand-routed paths for long connections, so they run along the gaps between stages
-  const ROUTE = {
-    f12: [[1215, 760], [1215, 650], [350, 650], [350, 130]],
-    f11: [[1205, 760], [1205, 640], [342, 640], [342, 230]],
-    f14: [[530, 1060], [1222, 1060], [1222, 330]],
-    f23: [[960, 1050], [1850, 1050], [1850, 130]],
-    f22: [[1860, 1200], [1860, 430]]
-  };
-  const anchorS = { f14: "top", f23: "top" };
+  // custom systems the learner adds go in a strip at the bottom of their lane, in their stage
+  const SLOTS = [[180, 530], [850, 1080], [1360, 1680], [2000]];
+  let L = {}, SUBS = [], TOP = {}, LH = 1700, ROUTE = {}, LANEBOX = [];
+  const ncode = id => NCODE[id] || initials(N[id] ? N[id].label : "?");
+  function layout() {
+    syncCustom();
+    const cust = custom().nodes; L = {}; SUBS = []; TOP = {}; LANEBOX = [];
+    let y = 70;
+    LANES.forEach(([id, , , base]) => {
+      const mine = cust.filter(n => n.lane === id), rowsBy = [0, 0, 0, 0];
+      mine.forEach(n => { n._slot = rowsBy[n.stage]++; });
+      const rows = Math.max(0, ...SLOTS.map((sl, i) => Math.ceil(rowsBy[i] / sl.length)));
+      TOP[id] = y; const h = base + rows * 100; LANEBOX.push([id, y, h]);
+      Object.entries(NL).filter(([, v]) => v[0] === id).forEach(([k, v]) => { L[k] = [v[1], y + v[2], v[3]]; });
+      mine.forEach(n => { const sl = SLOTS[n.stage]; L[n.id] = [sl[n._slot % sl.length], y + base - 30 + Math.floor(n._slot / sl.length) * 100 + 40, 210]; });
+      y += h + 40;
+    });
+    LH = y;
+    HOSTS.forEach(([h, sy, ks]) => { const [hx, hy, hw] = L[h], top = TOP[NL[h][0]]; ks.forEach(([k, lab], i) => {
+      SUBS.push({ k, host: h, lab, px: hx - hw / 2 + hw * (i + 1) / (ks.length + 1), py: hy + MH / 2, sx: hx + (i - (ks.length - 1) / 2) * 96, sy: top + sy }); }); });
+    const Tc = TOP.client, Tv = TOP.vendor, Ts = TOP.staff;
+    // hand-routed long connections run along the gaps between stages and lanes
+    ROUTE = {
+      f12: [[1215, Tc + 730], [1215, Tc + 620], [350, Tc + 620], [350, Tc + 100]],
+      f11: [[1205, Tc + 730], [1205, Tc + 610], [342, Tc + 610], [342, Tc + 200]],
+      f13: [[320, Tv + 120], [320, Tv - 20], [1195, Tv - 20], [1195, Tc + 730]],
+      f14: [[180, Ts - 20], [1222, Ts - 20], [1222, Tc + 300]],
+      f22: [[530, Ts + 50], [1880, Ts + 50], [1880, Ts + 120]],
+      f23: [[1850, Ts + 120], [1850, Tc + 100]]
+    };
+  }
+  const anchorS = { f14: "top", f22: "top" };
   function geom(f) {
     const [ax, ay, aw] = L[f.from], [bx, by, bw] = L[f.to];
     if (ROUTE[f.id]) {
@@ -299,13 +354,16 @@
   }
 
   function lvSvg() {
+    layout();
     const hasIn = new Set(F.map(f => f.to)), hasOut = new Set(F.map(f => f.from));
     const gates = f => `<g class="nv-gates" data-gf="${f.id}">${ordered(f.ctrl).map((k, i) => { const t = `${i + 1} ${KCODE[k]}`, w = 12 + t.length * 7;
-      return `<g class="nv-gate" data-dfc="${k}" data-gk="${k}"><rect x="${-w / 2}" y="-10" width="${w}" height="20" rx="4"/><text y="4" text-anchor="middle">${t}</text></g>`; }).join("")}</g>`;
+      return `<g class="nv-gate ob-${OBL[k][0]}" data-dfc="${k}" data-gk="${k}"><rect x="${-w / 2}" y="-10" width="${w}" height="20" rx="4"/><text y="4" text-anchor="middle">${t}</text></g>`; }).join("")}</g>`;
     return `<svg class="lv-svg${LV.gates ? " show-gates" : ""}" id="lvSvg" tabindex="0" role="group" aria-label="Architecture canvas. Drag to move, scroll or pinch to zoom, plus and minus keys zoom, arrow keys move, 0 fits. Tab to each system, control and data flow and press Enter for details.">
       <defs>${Object.entries(CLS).map(([k, [, c]]) => `<marker id="lv-ar-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join("")}</defs>
       <g id="lvVp">
-      ${FRAMES.map(([t, s, x, y, w, h]) => `<g class="nv-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/><text x="${x + 18}" y="${y + 30}" class="ft">${esc(t)}</text><text x="${x + 18}" y="${y + 50}" class="fs">${esc(s)}</text></g>`).join("")}
+      ${STAGES.map(([t, x0, x1]) => `<text class="nv-stage" x="${(x0 + x1) / 2}" y="44" text-anchor="middle">${esc(t)}</text>`).join("")}
+      ${LANEBOX.map(([id, y, h]) => { const ln = LANES.find(l => l[0] === id);
+        return `<g class="nv-lane ln-${id}" data-lane="${id}">${STAGES.map(([, x0, x1]) => `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" rx="14"/>`).join("")}<text x="48" y="${y + 30}" class="ft">${esc(ln[1])}</text><text x="48" y="${y + 50}" class="fs">${esc(cut(ln[2], 70))}</text></g>`; }).join("")}
       ${SUBS.map(s => `<path class="nv-link" data-sl="${s.k}" d="M${s.px} ${s.py} C${s.px} ${s.py + 40}, ${s.sx} ${s.sy - 100}, ${s.sx} ${s.sy - 62}"/>`).join("")}
       ${F.map(f => { const g = geom(f), pill = `${f.both ? "⇄" : "→"} ${f.acc}`;
         return `<g class="lv-e${f.data === "act" ? " exec" : ""}" data-dff="${f.id}" role="button" tabindex="0" aria-label="${esc(N[f.from].label)} ${f.both ? "and" : "to"} ${esc(N[f.to].label)}: ${esc(DATA[f.data])}, ${CLS[f.cls][0]}, ${f.both ? "both directions" : "one direction"}, ${esc(accWords(f.acc))}">
@@ -314,14 +372,14 @@
           <g class="lv-warn"><circle r="9" cy="-20"/><text y="-16" text-anchor="middle">!</text></g></g></g>`; }).join("")}
       ${SUBS.map(s => { const k = K[s.k];
         return `<g class="nv-port" data-sp="${s.k}"><path transform="translate(${s.px} ${s.py})" d="M0 -6 L6 0 L0 6 L-6 0 z"/><text x="${s.sx}" y="${s.sy - 46}" text-anchor="middle">${esc(s.lab)}</text></g>
-          <g class="nv-k" data-dfc="${s.k}" role="button" tabindex="0" aria-label="Control: ${esc(k.name)}" transform="translate(${s.sx} ${s.sy})">
+          <g class="nv-k ob-${OBL[s.k][0]}" data-dfc="${s.k}" role="button" tabindex="0" aria-label="Control: ${esc(k.name)}" transform="translate(${s.sx} ${s.sy})">
           <circle class="lv-ring" r="30"/><circle class="box" r="30"/><path class="dm" d="M0 -37 L6 -31 L0 -25 L-6 -31 z"/><text class="code" y="5" text-anchor="middle">${KCODE[s.k]}</text><line class="x" x1="-21" y1="-21" x2="21" y2="21"/>
           <text class="nm" y="48" text-anchor="middle">${esc(KSHORT[s.k])}</text></g>`; }).join("")}
-      ${NODES.map(n => { const [x, y, w] = L[n[0]], c = ZCOL[n[1]];
+      ${allNodes().map(n => { const [x, y, w] = L[n[0]], c = ZCOL[n[1]];
         return `<g class="lv-n k-${n[1]}" data-dfn="${n[0]}" role="button" tabindex="0" aria-label="${esc(n[2])}, ${esc(n[3])}" transform="translate(${x - w / 2} ${y - MH / 2})">
           ${n[1] === "c" ? `<text class="trig" x="-22" y="${MH / 2 + 6}" aria-hidden="true">⚡</text>` : ""}
           <rect class="lv-ring" width="${w}" height="${MH}" rx="12"/><rect class="box" width="${w}" height="${MH}" rx="12"/>
-          <rect class="ico" x="12" y="12" width="48" height="48" rx="11" style="fill:${c}"/><text class="code" x="36" y="42" text-anchor="middle">${NCODE[n[0]]}</text>
+          <rect class="ico" x="12" y="12" width="48" height="48" rx="11" style="fill:${c}"/><text class="code" x="36" y="42" text-anchor="middle">${ncode(n[0])}</text>
           <text x="72" y="32" class="t">${esc(cut(n[2], Math.floor((w - 80) / 7.6)))}</text><text x="72" y="52" class="s">${esc(n[3])}</text>
           ${hasIn.has(n[0]) ? `<rect class="pin" x="-5" y="${MH / 2 - 7}" width="9" height="14" rx="2"/>` : ""}${hasOut.has(n[0]) ? `<circle class="pout" cx="${w}" cy="${MH / 2}" r="6"/>` : ""}
           <circle cx="${w - 12}" cy="12" r="6" class="dot"/></g>`; }).join("")}
@@ -343,22 +401,55 @@
   function lvDetails() {
     if (sel) return `<div class="lv-one">${panel()}${sel.t === "k" ? ctrlDesign(sel.id) : ""}</div>`;
     if (LV.foc.size) return vendSummary();
-    return `<h3>How to read this canvas</h3><p>Read it left to right, like a workflow: <b>client sites</b> send data to our <b>collectors</b>, the <b>SIEM</b> analyses it, <b>analysts</b> respond and <b>report</b>. Corporate systems and their suppliers sit underneath.</p>
+    return `<h3>How to read this canvas</h3><p>Each <b>lane</b> is whose data it is: <b>client / customer</b>, <b>vendor</b> and <b>employee / staff</b>. Read each lane left to right through the stages: <b>collect</b>, <b>detect and analyse</b>, <b>respond</b>, <b>report</b>. Use <b>Whose data</b> at the top to show one lane at a time.</p>
+      <p>Controls are coloured by why they exist: <span class="ob-tag ob-stat">Statutory</span> required by an Act (DPDP, IT Act), <span class="ob-tag ob-reg">Regulatory</span> required by a regulator's rules (CERT-In, NCIIPC), <span class="ob-tag ob-bp">Best practice</span> expected by standards and clients (ISO 27001, IEC 62443).</p>
       <p>The <b>round nodes</b> hanging under a system are its <b>controls</b> (MFA, PAM, DLP and others), attached at a labelled point the way a workflow editor attaches a model or a tool. Tap one to see why it's there, what it solves, what happens without it and what can compensate. Switch them off in the <b>Controls</b> tab.</p>
       <p>Tap a system or a path and its controls appear <b>on the path as numbered boxes, in the order they act</b>: for an analyst opening the SIEM, <b>1 MFA</b> at sign-in, then <b>2 JML</b> (is the role still valid?), then <b>3 SEG</b> (only this client's data). Turn on <b>Show controls on every path</b> to see them all at once.</p>
       <p>A two-headed arrow moves data both ways. Labels give the rights on each path: <b>R</b> read, <b>W</b> write, <b>X</b> execute. Pick vendors at the top to light up their data in and out.</p>`;
   }
   function lvCtlTab() {
     const o = off();
-    return `<p class="hint" style="margin-top:0">Each control is a round node on the canvas. Switch one off to see which flows and systems become exposed; tap its name for the full story.</p>
-      <div class="df-ctrls">${CTRL.map(c => `<div class="df-ctrl ${o.has(c[0]) ? "off" : ""}"><button type="button" class="df-cname" data-dfsel="${c[0]}"><span class="nv-code">${KCODE[c[0]]}</span> ${esc(c[1])}<small>${esc(c[2])} · weight ${c[3]} · ${F.filter(f => f.ctrl.includes(c[0])).length} flows</small></button>
-        <label class="df-sw"><input type="checkbox" data-dftog="${c[0]}" ${o.has(c[0]) ? "" : "checked"} aria-label="${esc(c[1])} in place"><span></span></label></div>`).join("")}</div>
+    const row = c => `<div class="df-ctrl ${o.has(c[0]) ? "off" : ""}"><button type="button" class="df-cname" data-dfsel="${c[0]}"><span class="nv-code ob-${OBL[c[0]][0]}">${KCODE[c[0]]}</span> ${esc(c[1])}<small>${esc(c[2])} · ${(WB[c[0]] || []).join(", ")} · ${F.filter(f => f.ctrl.includes(c[0])).length} flows</small></button>
+        <label class="df-sw"><input type="checkbox" data-dftog="${c[0]}" ${o.has(c[0]) ? "" : "checked"} aria-label="${esc(c[1])} in place"><span></span></label></div>`;
+    return `<p class="hint" style="margin-top:0">Grouped by why the control exists. Switch one off to see which flows and systems become exposed; tap its name for the full story.</p>
+      ${["stat", "reg", "bp"].map(t => `<h3 class="ob-h"><span class="ob-tag ob-${t}">${OBN[t]}</span> <small>${OBD[t]}</small></h3><div class="df-ctrls">${CTRL.filter(c => OBL[c[0]][0] === t).map(row).join("")}</div>`).join("")}
       ${o.size ? `<p><button type="button" class="btn small" id="lvReset">Put all controls back</button></p>` : ""}`;
   }
-  function lvBody() { return LV.tab === "ctl" ? lvCtlTab() : lvDetails(); }
+  function lvEditTab() {
+    const c = custom(), nodes = allNodes(), opt = (arr, cur) => arr.map(([v, t]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
+    const nodeOpts = nodes.map(n => [n[0], n[2]]).sort((a, b) => a[1].localeCompare(b[1]));
+    return `<h3>Map your own company</h3><p class="hint" style="margin-top:0">Add the systems, vendors and data flows your company really has. They're saved with your GRC work and appear on the canvas in the lane and stage you choose.</p>
+      <div class="nv-forms">
+      <form id="lvAddN" class="nv-form"><h4>Add a system or party</h4>
+        <label>Name<input name="label" required maxlength="40" placeholder="e.g. Zoho People"></label>
+        <label>Type<select name="type">${opt(Object.entries(NTYPE))}</select></label>
+        <label>Whose data<select name="lane">${opt(LANES.map(l => [l[0], l[1]]))}</select></label>
+        <label>Stage<select name="stage">${opt(STAGES.map((st2, i) => [String(i), st2[0]]))}</select></label>
+        <label>Main data it holds<select name="data">${opt(Object.entries(DATA))}</select></label>
+        <label class="wide">What it does<input name="desc" maxlength="160" placeholder="One line"></label>
+        <label class="wide">Why it matters<input name="why" maxlength="160"></label>
+        <button class="btn small primary" type="submit">Add system</button></form>
+      <form id="lvAddF" class="nv-form"><h4>Add a data flow</h4>
+        <label>From<select name="from">${opt(nodeOpts)}</select></label>
+        <label>To<select name="to">${opt(nodeOpts, nodeOpts[1] && nodeOpts[1][0])}</select></label>
+        <label>Data<select name="data">${opt(Object.entries(DATA))}</select></label>
+        <label>Sensitivity<select name="cls">${opt(Object.entries(CLS).map(([k, v]) => [k, v[0]]))}</select></label>
+        <label>Direction<select name="both">${opt([["0", "One way"], ["1", "Both ways"]])}</select></label>
+        <label>Whose data<select name="subj">${opt(LANES.map(l => [l[0], l[1]]))}</select></label>
+        <fieldset class="nv-rwx"><legend>Rights on this path</legend>${["R", "W", "X"].map(r => `<label><input type="checkbox" name="acc" value="${r}" ${r === "R" ? "checked" : ""}> ${ACCW[r]}</label>`).join("")}</fieldset>
+        <fieldset class="nv-ctl-pick"><legend>Controls on this path</legend>${SORDER.map(k => `<label><input type="checkbox" name="ctrl" value="${k}"> <span class="nv-code ob-${OBL[k][0]}">${KCODE[k]}</span> ${esc(K[k].name)}</label>`).join("")}</fieldset>
+        <label class="wide">How<input name="how" maxlength="160" placeholder="e.g. Nightly SFTP export"></label>
+        <button class="btn small primary" type="submit">Add data flow</button></form>
+      </div>
+      <h4>Your additions</h4>
+      ${c.nodes.length || c.flows.length ? `<ul class="nv-mine">${c.nodes.map(n => `<li><b>${esc(n.label)}</b> <small>${esc(NTYPE[n.type])} · ${esc(LANES.find(l => l[0] === n.lane)[1])} · ${esc(STAGES[n.stage][0])}</small> <button type="button" class="btn small" data-rmn="${n.id}">Remove</button></li>`).join("")}
+        ${c.flows.map(f => `<li>${esc((N[f.from] || {}).label || "?")} ${f.both ? "⇄" : "→"} ${esc((N[f.to] || {}).label || "?")} <small>${esc(DATA[f.data])} · ${esc(f.acc)}${f.ctrl.length ? " · " + f.ctrl.map(k => KCODE[k]).join(", ") : " · no controls"}</small> <button type="button" class="btn small" data-rmf="${f.id}">Remove</button></li>`).join("")}</ul>` : `<p class="hint">Nothing added yet.</p>`}`;
+  }
+  function lvBody() { return LV.tab === "ctl" ? lvCtlTab() : LV.tab === "edit" ? lvEditTab() : lvDetails(); }
 
   function lvPaint() {
     if (!lvEl) return;
+    if (sel && !(sel.t === "k" ? K[sel.id] : sel.t === "n" ? N[sel.id] : F.find(f => f.id === sel.id))) sel = null;   // the item was removed
     const o = off(), Hs = new Set(LV.foc); if (sel && sel.t === "n") Hs.add(sel.id);
     const kf = sel && sel.t === "k" ? sel.id : null, ff = sel && sel.t === "f" ? sel.id : null, any = Hs.size || kf || ff, litN = new Set(Hs), litK = new Set(kf ? [kf] : []);
     if (kf) { const s = SUBS.find(x => x.k === kf); if (s) litN.add(s.host); }
@@ -366,8 +457,9 @@
       const g = lvEl.querySelector(`.lv-e[data-dff="${f.id}"]`); if (!g) return;
       const vis = filt === "all" || f.data === filt || ff === f.id;
       const fin = Hs.has(f.to) && !Hs.has(f.from), fout = Hs.has(f.from) && !Hs.has(f.to), inner = Hs.has(f.from) && Hs.has(f.to);
-      const lit = !any || fin || fout || inner || (kf && f.ctrl.includes(kf)) || ff === f.id;
-      if (any && lit && vis) { litN.add(f.from); litN.add(f.to); f.ctrl.forEach(k => litK.add(k)); }
+      const sOk = subj === "all" || subjOf(f) === subj;
+      const lit = sOk && (!any || fin || fout || inner || (kf && f.ctrl.includes(kf)) || ff === f.id);
+      if ((any || subj !== "all") && lit && vis) { litN.add(f.from); litN.add(f.to); f.ctrl.forEach(k => litK.add(k)); }
       g.classList.toggle("hide", !vis); g.classList.toggle("dim", !lit); g.classList.toggle("on", !!any && lit); g.classList.toggle("exposed", exposedFlow(f, o));
       const pw = lvEl.querySelector(`.lv-pw[data-pf="${f.id}"]`);
       pw.setAttribute("class", "lv-pw" + (vis ? "" : " hide") + (lit ? "" : " dim") + (any && lit ? " on" : "") + (fin ? " in" : "") + (fout ? " out" : "") + (exposedFlow(f, o) ? " exposed" : ""));
@@ -378,9 +470,11 @@
       t.textContent = (fin ? "IN · " : fout ? "OUT · " : "") + t.dataset.t;
       let w = 60; try { w = t.getComputedTextLength() + 16; } catch (e) { /* not rendered yet */ } rc.setAttribute("width", w); rc.setAttribute("x", -w / 2);
     });
-    NODES.forEach(n => { const g = lvEl.querySelector(`.lv-n[data-dfn="${n[0]}"]`); if (!g) return; const ex = nodeCtrls(n[0]).some(k => o.has(k));
-      g.classList.toggle("dim", !!any && !litN.has(n[0])); g.classList.toggle("on", Hs.has(n[0])); g.classList.toggle("exposed", ex); g.setAttribute("aria-pressed", Hs.has(n[0]) ? "true" : "false"); });
-    SUBS.forEach(s => { const g = lvEl.querySelector(`.nv-k[data-dfc="${s.k}"]`), dim = !!any && !litK.has(s.k) && !litN.has(s.host);
+    const anyN = any || subj !== "all";
+    $$(".nv-lane", lvEl).forEach(g => g.classList.toggle("dim", subj !== "all" && g.dataset.lane !== subj));
+    allNodes().forEach(n => { const g = lvEl.querySelector(`.lv-n[data-dfn="${n[0]}"]`); if (!g) return; const ex = nodeCtrls(n[0]).some(k => o.has(k));
+      g.classList.toggle("dim", !!anyN && !litN.has(n[0])); g.classList.toggle("on", Hs.has(n[0])); g.classList.toggle("exposed", ex); g.setAttribute("aria-pressed", Hs.has(n[0]) ? "true" : "false"); });
+    SUBS.forEach(s => { const g = lvEl.querySelector(`.nv-k[data-dfc="${s.k}"]`), dim = !!anyN && !litK.has(s.k) && !litN.has(s.host);
       g.classList.toggle("off", o.has(s.k)); g.classList.toggle("on", kf === s.k); g.classList.toggle("dim", dim);
       g.setAttribute("aria-label", `Control: ${K[s.k].name}, ${o.has(s.k) ? "removed" : "in place"}`);
       lvEl.querySelector(`.nv-link[data-sl="${s.k}"]`).setAttribute("class", "nv-link" + (dim ? " dim" : "") + (o.has(s.k) ? " off" : "") + (kf === s.k ? " on" : ""));
@@ -397,34 +491,39 @@
     $("#lvSel", lvEl).textContent = sel ? (sel.t === "n" ? N[sel.id].label : sel.t === "f" ? (f => `${N[f.from].label} ${f.both ? "⇄" : "→"} ${N[f.to].label}`)(F.find(f => f.id === sel.id)) : K[sel.id].name) : LV.foc.size ? `${LV.foc.size} vendor${LV.foc.size > 1 ? "s" : ""} highlighted` : "";
   }
 
-  function lvOpen() {
+  function lvOpen(keep) {
+    const view0 = keep ? { k: LV.k, x: LV.x, y: LV.y } : null;
     lvClose(true);
+    syncCustom();
     lvEl = document.createElement("div"); lvEl.className = "df-live"; lvEl.setAttribute("role", "dialog"); lvEl.setAttribute("aria-modal", "true"); lvEl.setAttribute("aria-label", "Architecture canvas");
     lvEl.innerHTML = `<header class="lv-bar">
         <a class="lv-btn" id="lvClose" href="#/grc/dataflow" aria-label="Close the architecture canvas">←<span class="lv-wide"> Back</span></a>
-        <h1>GRAMAX-style SOC <em>· architecture</em><small>Assumed design · where each control applies</small></h1>
+        <h1>GRAMAX-style SOC <em>· architecture</em><small>Assumed design · whose data, where it goes, which controls apply</small></h1>
         <div class="lv-kpi" id="lvKpi"></div>
         <button type="button" class="lv-btn" id="lvGates" aria-pressed="false">☷<span class="lv-wide"> Show controls on every path</span></button>
         ${lvEl.requestFullscreen ? `<button type="button" class="lv-btn" id="lvFs" aria-label="Full screen">⛶</button>` : ""}
       </header>
       <div class="lv-row" role="group" aria-label="Highlight vendors"><span class="lbl">Highlight vendors</span>
-        ${VENDORS.map(id => `<button type="button" class="chip" data-dfv="${id}" aria-pressed="false">${esc(N[id].label)}</button>`).join("")}
+        ${vendorIds().map(id => `<button type="button" class="chip" data-dfv="${id}" aria-pressed="false">${esc(N[id].label)}</button>`).join("")}
         <button type="button" class="chip" id="lvClearV">Clear</button>
+        <label class="lv-sel"><span class="lbl">Whose data</span><select id="lvSubj" aria-label="Show whose data">${[["all", "Everyone"]].concat(Object.entries(SUBJ)).map(([k, t]) => `<option value="${k}" ${subj === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
         <label class="lv-sel"><span class="lbl">Data</span><select id="lvData" aria-label="Show data type">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<option value="${k}" ${filt === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
       <div class="lv-stage" id="lvStage">${lvSvg()}
         <div class="nv-tools" role="group" aria-label="Zoom"><button type="button" class="lv-btn" id="lvFit" aria-label="Fit to screen" title="Fit">⤢</button><button type="button" class="lv-btn" id="lvIn" aria-label="Zoom in" title="Zoom in">+</button><button type="button" class="lv-btn" id="lvOut" aria-label="Zoom out" title="Zoom out">−</button><output id="lvZ">100%</output></div>
-        <details class="lv-legend nv-key"><summary>Key</summary><div>${Object.values(CLS).map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i class="lv-dash"></i>Execute</span><span>→ one way</span><span>⇄ both ways</span><span><b>R</b> read <b>W</b> write <b>X</b> execute</span><span><i class="nv-kdot"></i>Control on a system</span><span><i class="nv-kgate"></i>Control on a path, numbered in order</span></div></details>
+        <details class="lv-legend nv-key"><summary>Key</summary><div>${Object.values(CLS).map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i class="lv-dash"></i>Execute</span><span>→ one way</span><span>⇄ both ways</span><span><b>R</b> read <b>W</b> write <b>X</b> execute</span><span><i class="nv-kdot"></i>Control on a system</span><span><i class="nv-kgate"></i>Control on a path, numbered in order</span><span><i class="ob-sw ob-stat"></i>Statutory</span><span><i class="ob-sw ob-reg"></i>Regulatory</span><span><i class="ob-sw ob-bp"></i>Best practice</span></div></details>
         <p class="lv-hint">Drag to move · scroll or pinch to zoom</p></div>
       <section class="lv-sheet" id="lvSheet" aria-labelledby="lvSheetH"><h2 class="sr-only" id="lvSheetH">Details</h2>
         <div class="nv-tabs"><div role="tablist" aria-label="Panel">
-          <button type="button" role="tab" data-lvtab="details" aria-controls="lvBody">Details</button><button type="button" role="tab" data-lvtab="ctl" aria-controls="lvBody">Controls</button></div>
+          <button type="button" role="tab" data-lvtab="details" aria-controls="lvBody">Details</button><button type="button" role="tab" data-lvtab="ctl" aria-controls="lvBody">Controls</button><button type="button" role="tab" data-lvtab="edit" aria-controls="lvBody">Edit map</button></div>
           <b id="lvSel" class="nv-sel"></b><button type="button" class="lv-btn nv-chev" id="lvSheetT" aria-controls="lvBody" aria-expanded="true" aria-label="Show or hide the panel">▾</button></div>
         <div class="lv-body" id="lvBody" role="tabpanel" aria-live="polite"></div></section>`;
     document.body.appendChild(lvEl);
     lvInert = [...document.body.children].filter(el => el !== lvEl && !el.inert); lvInert.forEach(el => { el.inert = true; });
     document.documentElement.classList.add("df-lock");
     lvBind(); lvPaint();
-    requestAnimationFrame(() => { lvFit(); lvPaint(); const c = $("#lvClose", lvEl); if (c) c.focus(); setTimeout(() => { if (lvEl) lvFit(); }, 350); });
+    requestAnimationFrame(() => {
+      if (view0) { Object.assign(LV, view0); lvApply(); lvPaint(); const t = lvEl.querySelector(`[data-lvtab="${LV.tab}"]`); if (t) t.focus(); return; }
+      lvFit(); lvPaint(); const c = $("#lvClose", lvEl); if (c) c.focus(); setTimeout(() => { if (lvEl) lvFit(); }, 350); });
   }
   function lvClose() {
     if (!lvEl) return; lvEl.remove(); lvEl = null; lvInert.forEach(el => { el.inert = false; }); lvInert = [];
@@ -447,7 +546,7 @@
   function lvFit() {
     const s = $("#lvSvg", lvEl).getBoundingClientRect(); if (!s.width) return;
     const fk = Math.min(s.width / (LW + 40), s.height / (LH + 40));
-    if (fk >= 0.32) { LV.k = fk; LV.x = (s.width - LW * fk) / 2; LV.y = (s.height - LH * fk) / 2; }
+    if (fk >= 0.32 || innerWidth > 760) { LV.k = fk; LV.x = (s.width - LW * fk) / 2; LV.y = (s.height - LH * fk) / 2; }
     else { LV.k = Math.max(0.32, Math.min(0.45, s.height / 700)); LV.x = 8; LV.y = 8 - 20 * LV.k; } // small screens: start at the client sites
     lvApply();
   }
@@ -509,6 +608,8 @@
       if (svgEl.contains(e.target)) return;
       const t = e.target.closest("button, a"); if (!t) return;
       if (t.dataset.lvtab) { LV.tab = t.dataset.lvtab; LV.sheet = true; lvPaint(); return; }
+      if (t.dataset.rmn) { const c = custom(), id = t.dataset.rmn; c.nodes = c.nodes.filter(n => n.id !== id); c.flows = c.flows.filter(f => f.from !== id && f.to !== id); if (sel && sel.id === id) sel = null; A.save(); lvOpen(true); return; }
+      if (t.dataset.rmf) { const c = custom(), id = t.dataset.rmf; c.flows = c.flows.filter(f => f.id !== id); if (sel && sel.id === id) sel = null; A.save(); lvOpen(true); return; }
       if (t.dataset.dfv) { const id = t.dataset.dfv; if (LV.foc.has(id)) LV.foc.delete(id); else LV.foc.add(id); sel = null; LV.sheet = true; LV.tab = "details"; lvPaint(); return; }
       if (t.dataset.dfsel) { pickL({ t: "k", id: t.dataset.dfsel }); return; }
       if (t.dataset.dfk) { if (t.classList.contains("df-chip")) pickL({ t: "k", id: t.dataset.dfk }); else { tog(t.dataset.dfk); lvPaint(); } return; }
@@ -523,35 +624,51 @@
         case "lvGates": LV.gates = !LV.gates; lvPaint(); break;
       }
     });
+    const uid = () => "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    lvEl.addEventListener("submit", e => {
+      e.preventDefault(); const fm = e.target, fd = new FormData(fm), c = custom();
+      if (fm.id === "lvAddN") {
+        const label = String(fd.get("label") || "").trim().slice(0, 40); if (!label) return;
+        c.nodes.push({ id: uid(), label, type: fd.get("type"), lane: fd.get("lane"), stage: +fd.get("stage"), data: fd.get("data"), desc: String(fd.get("desc") || "").trim().slice(0, 160), why: String(fd.get("why") || "").trim().slice(0, 160) });
+        A.save(); A.toast(`${label} added to the canvas`); LV.tab = "edit"; lvOpen(true);
+      }
+      if (fm.id === "lvAddF") {
+        const from = fd.get("from"), to = fd.get("to"); if (!from || from === to) { A.toast("Pick two different systems"); return; }
+        const acc = fd.getAll("acc").join(" ") || "R";
+        c.flows.push({ id: uid(), from, to, data: fd.get("data"), cls: fd.get("cls"), both: fd.get("both") === "1", acc, subj: fd.get("subj"), ctrl: fd.getAll("ctrl"), how: String(fd.get("how") || "").trim().slice(0, 160) });
+        A.save(); A.toast("Data flow added"); LV.tab = "edit"; lvOpen(true);
+      }
+    });
     lvEl.addEventListener("change", e => {
       if (e.target.dataset.dftog) { tog(e.target.dataset.dftog); lvPaint(); }
       if (e.target.id === "lvData") { filt = e.target.value; lvPaint(); }
+      if (e.target.id === "lvSubj") { subj = e.target.value; lvPaint(); }
     });
     lvEl.addEventListener("keydown", e => {
       if (e.key === "Escape") { if (sel || LV.foc.size) { sel = null; LV.foc.clear(); lvPaint(); } else location.hash = "#/grc/dataflow"; return; }
       const tab = e.target.closest && e.target.closest("[data-lvtab]");
-      if (tab && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const order = ["details", "ctl"], i = order.indexOf(LV.tab); LV.tab = order[(i + 1) % 2]; lvPaint(); const nb = lvEl.querySelector(`[data-lvtab="${LV.tab}"]`); if (nb) nb.focus(); }
+      if (tab && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const order = ["details", "ctl", "edit"], i = order.indexOf(LV.tab); LV.tab = order[(i + (e.key === "ArrowRight" ? 1 : 2)) % 3]; lvPaint(); const nb = lvEl.querySelector(`[data-lvtab="${LV.tab}"]`); if (nb) nb.focus(); }
     });
     if (window.ResizeObserver) { let lw = 0, lh = 0; const ro = new ResizeObserver(en => { if (!lvEl) { ro.disconnect(); return; } const r = en[0].contentRect;
       if (lw && lh && (r.width !== lw || r.height !== lh)) { LV.x += (r.width - lw) / 2; LV.y += (r.height - lh) / 2; lvApply(); } lw = r.width; lh = r.height; }); ro.observe($("#lvStage", lvEl)); }
   }
 
   function view(mode) {
+    syncCustom();
     if (mode === "live") return `<div class="page"><p class="lede">Opening the live map… <a href="#/grc/dataflow">Back to the data flow map</a></p></div>`;
     const o = off(), sc = score(o), exF = F.filter(f => exposedFlow(f, o)).length;
     return `<div class="page grc-dataflow"><a class="kicker" href="#/grc">← Learn GRC · Tools</a>
       <h1 class="h-display">Data flow <em>map</em></h1>
-      <p class="lede">Where data comes from and goes to in a managed security provider like GRAMAX Cybertech: client sites, the ICDC, corporate systems, vendors and regulators. Tap any system, arrow or control to see why it matters, what it solves, and what happens if it's removed.</p>
+      <p class="lede">Where data comes from and goes to in a managed security provider like GRAMAX Cybertech: client, vendor and staff data, each through collect, detect and analyse, respond and report. Open the canvas and tap any system, path or control to see why it matters, what it solves, what happens if it's removed, and whether it's statutory, regulatory or best practice. Add your own company's systems from its <b>Edit map</b> tab.</p>
       <p class="df-note"><b>Assumed design.</b> Based on public information (GRAMAX's ICDC for IT, OT and IoT, its Securonix SIEM partnership, GMR's Delhi and Hyderabad airports, clients in the UK and Singapore). The internal systems, flows, vendors and access below are illustrative, not GRAMAX's real architecture.</p>
       <section class="df-kpis" aria-label="Security posture">
         <div class="df-gauge ${sc >= 85 ? "good" : sc >= 65 ? "mid" : "low"}"><b>${sc}%</b><span>posture in this simulation</span><i style="width:${sc}%"></i></div>
         <div><b>${CTRL.length - o.size}/${CTRL.length}</b><span>controls in place</span></div><div><b class="${exF ? "bad" : ""}">${exF}</b><span>exposed data flows</span></div><div><b>${F.filter(f => f.data === "act").length}</b><span>execute-access paths</span></div>
       </section>
       <a class="card lv-cta" href="#/grc/dataflow/live"><span class="lv-cta-dot" aria-hidden="true"></span><div><b>Open the architecture canvas, full screen</b><small>Laid out like a workflow: stages left to right, every control under the system it protects and on each path in the order it applies (MFA first, then access, then the rest), read/write/execute on each path, and vendor highlight.</small></div><span class="start-arrow" aria-hidden="true">→</span></a>
-      <div class="filters df-filt">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<button class="chip ${filt === k ? "on" : ""}" data-dffilt="${k}">${esc(t)}</button>`).join("")}${sel ? `<button class="chip" id="dfClear">Clear selection</button>` : ""}</div>
-      <div class="df-layout"><div class="df-canvas">${svg()}</div><aside class="card df-panel" aria-live="polite">${panel()}</aside></div>
+
       <h2 class="h-section">Controls: switch off to see the effect</h2>
-      <p class="sub">Each control's weight reflects how much it protects. Switch one off and the map shows what becomes exposed; tap its name for the full story.</p>
+      <p class="sub">Each control's weight reflects how much it protects. Switch one off and the canvas shows what becomes exposed; tap its name to see it on the canvas.</p>
       <div class="df-ctrls">${CTRL.map(c => `<div class="df-ctrl ${o.has(c[0]) ? "off" : ""}"><button type="button" class="df-cname" data-dfsel="${c[0]}">${esc(c[1])}<small>${esc(c[2])} · weight ${c[3]} · ${F.filter(f => f.ctrl.includes(c[0])).length} flows</small></button>
         <label class="df-sw"><input type="checkbox" data-dftog="${c[0]}" ${o.has(c[0]) ? "" : "checked"} aria-label="${esc(c[1])} in place"><span></span></label></div>`).join("")}</div>
       ${o.size ? `<p><button class="btn small" id="dfReset">Put all controls back</button></p>` : ""}
@@ -571,7 +688,7 @@
     const act = (el, fn) => { el.addEventListener("click", fn); el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } }); };
     $$("[data-dfn]").forEach(g => act(g, () => pick({ t: "n", id: g.dataset.dfn })));
     $$("[data-dff]").forEach(g => act(g, () => pick({ t: "f", id: g.dataset.dff })));
-    $$("[data-dfsel]").forEach(b => b.addEventListener("click", () => pick({ t: "k", id: b.dataset.dfsel })));
+    $$("[data-dfsel]").forEach(b => b.addEventListener("click", () => { sel = { t: "k", id: b.dataset.dfsel }; LV.tab = "details"; LV.sheet = true; location.hash = "#/grc/dataflow/live"; }));
     const tog = id => { const s = st(), o = new Set(s.off); if (o.has(id)) o.delete(id); else o.add(id); s.off = [...o]; A.save(); };
     $$("[data-dfk]").forEach(b => b.addEventListener("click", () => { if (b.classList.contains("df-chip")) { pick({ t: "k", id: b.dataset.dfk }); return; } tog(b.dataset.dfk); rr(); }));
     $$("[data-dftog]").forEach(c => c.addEventListener("change", () => { tog(c.dataset.dftog); rr(); }));

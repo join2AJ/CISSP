@@ -72,6 +72,14 @@ async function dataflow(browser) {
   await page.waitForTimeout(200);
   const gates = (await page.locator('.nv-gates[data-gf="f7"] .nv-gate text').allTextContents()).join(",");
   if (!/^1 MFA/.test(gates)) fail("dataflow", `controls on a path should start with MFA, got "${gates}"`);
+  const lanes = await page.locator(".nv-lane").count(); if (lanes !== 3) fail("dataflow", `expected 3 data-subject lanes, got ${lanes}`);
+  for (const t of ["stat", "reg", "bp"]) if (!(await page.locator(`.nv-k.ob-${t}`).count())) fail("dataflow", `no ${t} controls coloured`);
+  // Edit map: add a system and see it on the canvas
+  await page.locator('[data-lvtab="edit"]').click();
+  await page.fill("#lvAddN input[name=label]", "Test HRMS"); await page.click("#lvAddN button[type=submit]"); await page.waitForTimeout(600);
+  if (!(await page.locator('.lv-n:has-text("Test HRMS")').count())) fail("dataflow", "a system added in Edit map does not appear");
+  await page.locator("[data-rmn]").first().click(); await page.waitForTimeout(500);
+  if (await page.locator('.lv-n:has-text("Test HRMS")').count()) fail("dataflow", "a removed system is still drawn");
   await page.addScriptTag({ content: AXE });
   const v = await page.evaluate(async () => (await axe.run(document.querySelector(".df-live"), { runOnly: ["wcag2a", "wcag2aa"] })).violations.map(x => x.id));
   v.forEach(x => fail("dataflow canvas", "axe " + x));
