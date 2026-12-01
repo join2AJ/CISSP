@@ -541,8 +541,8 @@
     h += G("Learn", ["library", "reading", "briefings", "visuals", "glossary", "landscape"],
       S("Read", `${L("#/grc/library", "❏", "Library (46 documents)", r.a === "library")}${L("#/grc/briefings", "✦", "Briefings", r.a === "briefings")}${L("#/grc/reading", "❡", "Reading room", r.a === "reading")}`) +
       S("Understand", `${L("#/grc/landscape", "⚖", "Regulators and standards", r.a === "landscape")}${L("#/grc/visuals", "◇", "Diagrams", r.a === "visuals")}${L("#/grc/glossary", "Aa", "GRC glossary", r.a === "glossary")}`));
-    h += G("Tools", ["controls", "map", "calendar", "vendors", "pbc", "spend", "budget", "unpack", "folders", "pdfmeta", "convert"],
-      S("Controls", `${L("#/grc/controls", "◇", "Control workbench", r.a === "controls")}${L("#/grc/map/iso", "⊞", "Framework map", r.a === "map")}${L("#/grc/calendar", "▦", "Evidence calendar", r.a === "calendar")}`) +
+    h += G("Tools", ["controls", "map", "calendar", "vendors", "pbc", "spend", "budget", "unpack", "folders", "pdfmeta", "convert", "dataflow"],
+      S("Controls", `${L("#/grc/controls", "◇", "Control workbench", r.a === "controls")}${L("#/grc/map/iso", "⊞", "Framework map", r.a === "map")}${L("#/grc/calendar", "▦", "Evidence calendar", r.a === "calendar")}${L("#/grc/dataflow", "⇆", "Data flow map", r.a === "dataflow")}`) +
       S("Registers", `${L("#/grc/vendors", "⇄", "Vendor register", r.a === "vendors")}${L("#/grc/pbc", "☑", "PBC list", r.a === "pbc")}`) +
       S("Files", `${L("#/grc/folders", "▤", "My folders", r.a === "folders")}${L("#/grc/unpack", "⇩", "Unpack archives", r.a === "unpack")}${L("#/grc/convert", "⇄", "Convert archives", r.a === "convert")}${L("#/grc/pdfmeta", "⌕", "PDF metadata check", r.a === "pdfmeta")}`) +
       S("For leaders", `${L("#/grc/budget", "₹", "Budget planner", r.a === "budget")}${L("#/grc/spend", "❖", "CEO and CFO guide", r.a === "spend")}`));
@@ -1806,7 +1806,7 @@
   /* the Learn GRC course and the GRC Manager field guide, private to the owner's account */
   let grcLoading = null;
   App.loadGrc = () => loadGrc();
-  const loadGrc = () => window.GRC_COURSE && window.GRC_COURSE.length >= 10 && window.GRC_CONTROLS && window.ISO_2022 ? Promise.resolve() : (grcLoading = grcLoading || Promise.all(["grc-course-1", "grc-course-2", "grc-iso", "grc-controls-1", "grc-controls-2", "grc-oracle", "grc-visuals", "grc-briefings", "grc-landscape", "grc-budget", "grc-rooms", "grc-rooms-2", "grc-rooms-3", "grc-rooms-4", "grc-unpack", "grc-folders", "grc-pdfmeta"].map(f => new Promise((ok, no) => {
+  const loadGrc = () => window.GRC_COURSE && window.GRC_COURSE.length >= 10 && window.GRC_CONTROLS && window.ISO_2022 ? Promise.resolve() : (grcLoading = grcLoading || Promise.all(["grc-course-1", "grc-course-2", "grc-iso", "grc-controls-1", "grc-controls-2", "grc-oracle", "grc-visuals", "grc-briefings", "grc-landscape", "grc-budget", "grc-rooms", "grc-rooms-2", "grc-rooms-3", "grc-rooms-4", "grc-unpack", "grc-folders", "grc-pdfmeta", "grc-dataflow"].map(f => new Promise((ok, no) => {
     const sc = document.createElement("script"); sc.src = `assets/js/${f}.js?v=${(document.querySelector('script[src*="app.js"]').src.split("v=")[1] || "dev")}`; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc);
   }))).then(() => { (window.GRC_COURSE || []).sort((a, b) => a.n - b.n); }));   // the two course files can arrive in either order
   let libLoading = null;
@@ -2264,6 +2264,7 @@
     if (r.a === "convert") return window.GRC_UNPACK ? window.GRC_UNPACK.view("convert") : "";
     if (r.a === "folders") return window.GRC_FOLDERS ? window.GRC_FOLDERS.view(r.b) : "";
     if (r.a === "pdfmeta") return window.GRC_PDFMETA ? window.GRC_PDFMETA.view() : "";
+    if (r.a === "dataflow") return window.GRC_DATAFLOW ? window.GRC_DATAFLOW.view() : "";
     if (r.a === "favourites") return grcFavourites();
     if (r.a === "budget") return window.GRC_BUDGET ? window.GRC_BUDGET.view() : "";
     if (r.a === "briefings") return grcBriefings(r.b);
@@ -2298,6 +2299,7 @@
         <a class="card grc-guide" href="#/grc/labs"><div><span class="kicker">7 labs</span><h3>Hands-on labs</h3><p>Use real open-source tools: an assessment in CISO Assistant, a SOC 2 gap scan of GitHub, policies as code, a vendor register, and quantifying risk in rupees.</p></div><span class="start-arrow" aria-hidden="true">→</span></a>
       </div>
       <a class="card grc-guide" href="#/grc/guide" style="margin-top:12px"><div><span class="kicker">13 tabs</span><h3>GRC Manager field guide</h3><p>A day in the life, meetings, tools, a 50-term glossary with quiz mode, a drill for questions you can’t answer, 18 daily situations, a 20-day plan, your first 90 days and 18 filled-in templates.</p></div><span class="start-arrow" aria-hidden="true">→</span></a>
+      <a class="card grc-guide" href="#/grc/dataflow" style="margin-top:12px"><div><span class="kicker">Tool</span><h3>Data flow map</h3><p>Where data comes from and goes to, who can read, write or execute, which vendors touch it, and what breaks if a control is removed. Modelled on a managed SOC like GRAMAX Cybertech.</p></div><span class="start-arrow" aria-hidden="true">→</span></a>
       <a class="card grc-guide" href="#/grc/vendors" style="margin-top:12px"><div><span class="kicker">Tool</span><h3>Vendor register</h3><p>Which vendors get which data, what they give you, their access, tier, risks and the controls that treat them. Download it for Excel.</p></div><span class="start-arrow" aria-hidden="true">→</span></a>
       <a class="card grc-guide" href="#/grc/briefings" style="margin-top:12px"><div><span class="kicker">New</span><h3>Briefings</h3><p>Sanctions and your cloud vendors, MITRE ATT&amp;CK for GRC, and the OPTIMJACK supply-chain attack: what happened and what to do.</p></div><span class="start-arrow" aria-hidden="true">→</span></a>
       <a class="card grc-guide" href="#/grc/reading" style="margin-top:12px"><div><span class="kicker">On this site</span><h3>Reading room</h3><p>A 30-day reading plan, the risk frameworks, free tools, books, people to follow and certifications, each summarised in plain words.</p></div><span class="start-arrow" aria-hidden="true">→</span></a>
@@ -2560,6 +2562,7 @@
     if ((r.a === "unpack" || r.a === "convert") && window.GRC_UNPACK) window.GRC_UNPACK.bind();
     if (r.a === "folders" && window.GRC_FOLDERS) window.GRC_FOLDERS.bind(r.b);
     if (r.a === "pdfmeta" && window.GRC_PDFMETA) window.GRC_PDFMETA.bind();
+    if (r.a === "dataflow" && window.GRC_DATAFLOW) window.GRC_DATAFLOW.bind();
     if (r.a === "favourites") bindFavourites();
     $$("[data-landf]").forEach(b => b.addEventListener("click", () => { landF = landF === b.dataset.landf ? "all" : b.dataset.landf; App.rerender(); }));
     $$("[data-glview]").forEach(b => b.addEventListener("click", () => { grcGview = b.dataset.glview; App.rerender(); }));
