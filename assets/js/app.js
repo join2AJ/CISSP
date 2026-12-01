@@ -2264,7 +2264,7 @@
     if (r.a === "convert") return window.GRC_UNPACK ? window.GRC_UNPACK.view("convert") : "";
     if (r.a === "folders") return window.GRC_FOLDERS ? window.GRC_FOLDERS.view(r.b) : "";
     if (r.a === "pdfmeta") return window.GRC_PDFMETA ? window.GRC_PDFMETA.view() : "";
-    if (r.a === "dataflow") return window.GRC_DATAFLOW ? window.GRC_DATAFLOW.view() : "";
+    if (r.a === "dataflow") return window.GRC_DATAFLOW ? window.GRC_DATAFLOW.view(r.b) : "";
     if (r.a === "favourites") return grcFavourites();
     if (r.a === "budget") return window.GRC_BUDGET ? window.GRC_BUDGET.view() : "";
     if (r.a === "briefings") return grcBriefings(r.b);
@@ -2562,7 +2562,7 @@
     if ((r.a === "unpack" || r.a === "convert") && window.GRC_UNPACK) window.GRC_UNPACK.bind();
     if (r.a === "folders" && window.GRC_FOLDERS) window.GRC_FOLDERS.bind(r.b);
     if (r.a === "pdfmeta" && window.GRC_PDFMETA) window.GRC_PDFMETA.bind();
-    if (r.a === "dataflow" && window.GRC_DATAFLOW) window.GRC_DATAFLOW.bind();
+    if (r.a === "dataflow" && window.GRC_DATAFLOW) window.GRC_DATAFLOW.bind(r.b);
     if (r.a === "favourites") bindFavourites();
     $$("[data-landf]").forEach(b => b.addEventListener("click", () => { landF = landF === b.dataset.landf ? "all" : b.dataset.landf; App.rerender(); }));
     $$("[data-glview]").forEach(b => b.addEventListener("click", () => { grcGview = b.dataset.glview; App.rerender(); }));

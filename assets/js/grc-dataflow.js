@@ -102,6 +102,37 @@
   const K = Object.fromEntries(CTRL.map(c => [c[0], { id: c[0], name: c[1], type: c[2], w: c[3], ref: c[4], why: c[5], solves: c[6], removed: c[7], comp: c[8] }]));
   const W = CTRL.reduce((n, c) => n + c[3], 0);
 
+  // direction and rights on each path: [both ways, rights the path gives, plain note]
+  const FX = {
+    f1: [0, "W", "The collector writes (stores) the client's logs. It has no way back into the client network."],
+    f2: [0, "R", "OT sensors only read (listen to) traffic. The data diode physically blocks anything going back."],
+    f3: [0, "R W", "Sensors read OT traffic; the collector writes IT logs. Nothing flows back."],
+    f4: [0, "R W", "Same as the airports: read-only sensors, logs written to the collector."],
+    f5: [1, "R", "Our collector calls the client's API with a read-only key; the client answers with events."],
+    f6: [0, "W", "Collectors can only write logs into the SIEM. They can't read, change or delete what's there."],
+    f7: [1, "R W", "Analysts read alerts and write notes, searches and case status back into the SIEM."],
+    f8: [1, "R W", "Analysts open, update and close cases; the case tool sends tasks back to them."],
+    f9: [0, "W", "The intel platform writes indicators into SIEM watch-lists."],
+    f10: [0, "W", "EDR agents write endpoint events into the SIEM."],
+    f11: [1, "X", "Engineers execute approved commands in OT through the jump host; results come back."],
+    f12: [1, "X", "Responders execute containment (isolate a host, disable an account); results come back."],
+    f13: [1, "X", "OEM engineers execute maintenance through our jump host only, time-limited and recorded."],
+    f14: [1, "R", "Tools ask the directory who someone is; it answers. Read-only lookups."],
+    f15: [0, "W", "We write a payroll file to the vendor's SFTP. We can't read their systems."],
+    f16: [1, "R W", "Finance reads and writes ERP records hosted in the cloud."],
+    f17: [0, "W", "Backups are written once and can't be changed or deleted for 30 days."],
+    f18: [0, "R", "We send the report; CERT-In reads it."],
+    f19: [0, "R", "We send the report; NCIIPC reads it."],
+    f20: [0, "R", "Clients read reports and notices on the portal."],
+    f21: [0, "R", "Auditors get read-only access to selected evidence."],
+    f22: [0, "R", "We send the notice; the Board reads it."],
+    f23: [1, "R W", "Two-way email with clients."]
+  };
+  F.forEach(f => { const x = FX[f.id] || [0, "R", ""]; f.both = !!x[0]; f.acc = x[1]; f.accNote = x[2]; });
+  const ACCW = { R: "read", W: "write", X: "execute" };
+  const accWords = a => a.split(" ").map(c => ACCW[c]).join(" and ");
+  const chipsFor = (ids, o) => ids.map(k => `<button type="button" class="df-chip ${o.has(k) ? "off" : ""}" data-dfk="${k}">${o.has(k) ? "✗ " : "✓ "}${esc(K[k].name)}</button>`).join("");
+
   const st = () => { const S = A.state(); return (S.grcFlow = S.grcFlow || { off: [] }); };
   let sel = null, filt = "all";
   const off = () => new Set(st().off);
@@ -146,18 +177,18 @@
     const o = off();
     if (!sel) return `<div class="df-panel-empty"><h3>Tap anything on the map</h3><p>A system, a vendor, an arrow (a data flow) or a control below. You'll see why it matters, what problem it solves, what happens if it's removed, and the compensating controls.</p>
       <ul class="df-legend">${Object.entries(CLS).map(([, [t, c]]) => `<li><i style="background:${c}"></i>${t} data</li>`).join("")}<li><i class="dash"></i>Execute access (actions into systems)</li><li><i class="warn">!</i>Missing a control in your simulation</li></ul></div>`;
-    const chips = ids => ids.map(k => `<button type="button" class="df-chip ${o.has(k) ? "off" : ""}" data-dfk="${k}">${o.has(k) ? "✗ " : "✓ "}${esc(K[k].name)}</button>`).join("");
+    const chips = ids => chipsFor(ids, o);
     if (sel.t === "n") { const n = N[sel.id], fl = F.filter(f => f.from === n.id || f.to === n.id), ks = nodeCtrls(n.id), miss = ks.filter(k => o.has(k));
       return `<span class="kicker">${esc(n.kind)} · ${esc(ZONES.find(z => z[0] === n.zone)[1])}</span><h3>${esc(n.label)}</h3><p>${esc(n.desc)}</p>
         <dl class="df-dl"><dt>Data</dt><dd>${n.data.map(d => esc(DATA[d])).join(", ")}</dd><dt>Why it matters</dt><dd>${esc(n.why)}</dd><dt>If it's lost or compromised</dt><dd>${esc(n.lost)}</dd>
         ${n.comp.length ? `<dt>Compensating options</dt><dd><ul>${n.comp.map(c => `<li>${esc(c)}</li>`).join("")}</ul></dd>` : ""}</dl>
         ${miss.length ? `<p class="df-alert">In your simulation this system is missing: ${miss.map(k => esc(K[k].name)).join(", ")}.</p>` : ""}
-        <h4>Data flows (${fl.length})</h4><ul class="df-flows">${fl.map(f => `<li><button type="button" class="df-link" data-dff="${f.id}">${f.from === n.id ? "→ " + esc(N[f.to].label) : "← " + esc(N[f.from].label)}</button> <small>${esc(DATA[f.data])}, ${CLS[f.cls][0]}</small></li>`).join("")}</ul>
+        <h4>Data flows (${fl.length})</h4><ul class="df-flows">${fl.map(f => `<li><button type="button" class="df-link" data-dff="${f.id}">${f.from === n.id ? "→ " + esc(N[f.to].label) : "← " + esc(N[f.from].label)}</button> <small>${esc(DATA[f.data])}, ${CLS[f.cls][0]}, ${f.both ? "both ways" : f.from === n.id ? "out" : "in"}, ${esc(accWords(f.acc))}</small></li>`).join("")}</ul>
         <h4>Controls protecting it</h4><div class="df-chips">${chips(ks)}</div>`; }
     if (sel.t === "f") { const f = F.find(x => x.id === sel.id), miss = f.ctrl.filter(k => o.has(k));
-      return `<span class="kicker">Data flow · ${CLS[f.cls][0]}</span><h3>${esc(N[f.from].label)} → ${esc(N[f.to].label)}</h3>
+      return `<span class="kicker">Data flow · ${CLS[f.cls][0]}</span><h3>${esc(N[f.from].label)} ${f.both ? "⇄" : "→"} ${esc(N[f.to].label)}</h3>
         <dl class="df-dl"><dt>Data</dt><dd>${esc(DATA[f.data])}</dd><dt>How</dt><dd>${esc(f.how)}</dd><dt>Why it matters</dt><dd>${esc(f.why)}</dd>
-        <dt>Access type</dt><dd>${f.data === "act" ? "Execute: actions are taken inside the destination system" : "Data moves; the receiver reads and stores it"}</dd></dl>
+        <dt>Direction and rights</dt><dd><b>${f.both ? "Both directions" : "One direction"} · ${esc(accWords(f.acc))}.</b> ${esc(f.accNote)}</dd></dl>
         ${miss.length ? `<p class="df-alert">Exposed in your simulation: ${miss.map(k => esc(K[k].name)).join(", ")} removed. ${miss.map(k => esc(K[k].removed)).join(" ")}</p>` : `<p class="df-ok">All its controls are in place.</p>`}
         <h4>Controls on this flow</h4><div class="df-chips">${chips(f.ctrl)}</div>`; }
     const k = K[sel.id], fl = F.filter(f => f.ctrl.includes(k.id)), nodes = [...new Set(fl.flatMap(f => [f.from, f.to]))], now = score(o), o2 = new Set(o); if (o2.has(k.id)) o2.delete(k.id); else o2.add(k.id);
@@ -170,7 +201,223 @@
       <h4>Where it applies</h4><ul class="df-flows">${fl.map(f => `<li><button type="button" class="df-link" data-dff="${f.id}">${esc(N[f.from].label)} → ${esc(N[f.to].label)}</button></li>`).join("")}</ul>`;
   }
 
-  function view() {
+
+  /* ---------- live, full-screen map: pan, zoom, moving data, vendor highlight, details sheet ---------- */
+  const LV = { k: 1, x: 0, y: 0, play: !matchMedia("(prefers-reduced-motion: reduce)").matches, foc: new Set(), sheet: innerWidth > 760, fitted: false };
+  let lvEl = null, lvInert = [];
+  const VENDORS = NODES.filter(n => n[1] === "v").map(n => n[0]);
+  const ZCOL = { c: "#2f6fb0", s: "#1f5c43", v: "#b8892a", g: "#4f6b5e", x: "#6b4fa0" };
+  const LNH = 68, LW = 1270;
+  const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+
+  function lvSvg() {
+    const parts = f => {
+      const a = pos[f.from], b = pos[f.to], len = Math.hypot(b.x - a.x, b.y - a.y) * 1.15 + 80, dur = Math.max(2.4, len / 115), d = edge(f), c = CLS[f.cls][1], r = f.data === "act" ? 5.5 : 4;
+      const one = (rev, i) => `<circle class="lv-p${rev ? " rev" : ""}" r="${r}" fill="${c}"><animateMotion dur="${dur.toFixed(2)}s" begin="-${(dur * i / 2 + (rev ? dur / 4 : 0)).toFixed(2)}s" repeatCount="indefinite" path="${d}"${rev ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ""}/></circle>`;
+      return one(0, 0) + one(0, 1) + (f.both ? one(1, 0) + one(1, 1) : "");
+    };
+    return `<svg class="lv-svg${LV.play ? "" : " paused"}" id="lvSvg" tabindex="0" role="group" aria-label="Live data flow map. Drag to move, scroll or pinch to zoom, plus and minus keys zoom, arrow keys move, 0 fits the map. Tab to each system and data flow and press Enter for details.">
+      <defs>${Object.entries(CLS).map(([k, [, c]]) => `<marker id="lv-ar-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join("")}</defs>
+      <g id="lvVp">
+      ${["c", "s", "v", "g", "x"].map(z => ZONES.find(q => q[0] === z)).map(([z, t, s]) => `<g class="lv-zone"><rect x="${COLX[z] - NW / 2 - 14}" y="40" width="${NW + 28}" height="${H - 50}" rx="18"/><text x="${COLX[z]}" y="66" text-anchor="middle" style="fill:${ZCOL[z]}">${esc(t)}</text><text x="${COLX[z]}" y="${H - 22}" text-anchor="middle" class="lv-zs">${esc(cut(s, 34))}</text></g>`).join("")}
+      ${F.map(f => { const d = edge(f), pill = `${f.both ? "⇄" : "→"} ${f.acc}`;
+        return `<g class="lv-e${f.data === "act" ? " exec" : ""}" data-dff="${f.id}" role="button" tabindex="0" aria-label="${esc(N[f.from].label)} ${f.both ? "and" : "to"} ${esc(N[f.to].label)}: ${esc(DATA[f.data])}, ${CLS[f.cls][0]}, ${f.both ? "both directions" : "one direction"}, ${esc(accWords(f.acc))}">
+          <path class="lv-hit" d="${d}"/><path class="lv-line" d="${d}" stroke="${CLS[f.cls][1]}" marker-end="url(#lv-ar-${f.cls})"${f.both ? ` marker-start="url(#lv-ar-${f.cls})"` : ""}/>
+          ${parts(f)}<g class="lv-pw" data-pf="${f.id}" data-dff="${f.id}"><g class="lv-pill"><rect height="20" rx="10" y="-10"/><text y="4" text-anchor="middle" data-t="${esc(pill)}">${esc(pill)}</text></g>
+          <g class="lv-warn"><circle r="9" cy="-20"/><text y="-16" text-anchor="middle">!</text></g></g></g>`; }).join("")}
+      ${NODES.map(n => { const p = pos[n[0]];
+        return `<g class="lv-n k-${n[1]}" data-dfn="${n[0]}" role="button" tabindex="0" aria-label="${esc(n[2])}, ${esc(n[3])}" transform="translate(${p.x - NW / 2} ${p.y - LNH / 2})">
+          <rect class="lv-ring" width="${NW}" height="${LNH}" rx="12"/><rect class="box" width="${NW}" height="${LNH}" rx="12"/><rect class="bar" width="6" height="${LNH - 16}" x="0" y="8" rx="3" style="fill:${ZCOL[n[1]]}"/>
+          <text x="16" y="24" class="t">${esc(cut(n[2], 25))}</text><text x="16" y="41" class="s">${esc(n[3])}</text><text x="16" y="57" class="d">${esc(cut(n[4].split(" ").map(d => DATA[d]).join(", "), 32))}</text>
+          <circle cx="${NW - 12}" cy="12" r="6" class="dot"/></g>`; }).join("")}
+      <g id="lvTop"></g></g></svg>`;
+  }
+
+  function vendSummary() {
+    const o = off();
+    return `<div class="lv-vcards">${[...LV.foc].map(id => { const n = N[id], inn = F.filter(f => f.to === id), out = F.filter(f => f.from === id), ks = nodeCtrls(id), miss = ks.filter(k => o.has(k));
+      const tbl = (list, side) => list.length ? `<table><thead><tr><th>${side === "to" ? "From" : "To"}</th><th>Data</th><th>Class</th><th>Rights</th></tr></thead><tbody>${list.map(f => { const other = side === "to" ? f.from : f.to;
+        return `<tr><td><button type="button" class="df-link" data-dff="${f.id}">${esc(N[other].label)}</button></td><td>${esc(DATA[f.data])}</td><td><span class="df-cls" style="--c:${CLS[f.cls][1]}">${CLS[f.cls][0]}</span></td><td>${f.both ? "⇄" : "→"} ${esc(accWords(f.acc))}</td></tr>`; }).join("")}</tbody></table>` : `<p class="hint">Nothing.</p>`;
+      return `<article class="lv-vcard"><span class="kicker">${esc(n.kind)}</span><h3>${esc(n.label)}</h3><p>${esc(n.desc)}</p>
+        <div class="lv-io"><div><h4>↘ Data in (${inn.length})</h4>${tbl(inn, "to")}</div><div><h4>↗ Data out (${out.length})</h4>${tbl(out, "from")}</div></div>
+        <p><b>If it fails or is breached:</b> ${esc(n.lost)}</p>${n.comp.length ? `<p><b>Compensating options:</b> ${n.comp.map(esc).join("; ")}.</p>` : ""}
+        ${miss.length ? `<p class="df-alert">Missing in your simulation: ${miss.map(k => esc(K[k].name)).join(", ")}.</p>` : ""}
+        <h4>Controls protecting it</h4><div class="df-chips">${chipsFor(ks, o)}</div></article>`; }).join("")}</div>`;
+  }
+
+  function lvBody() {
+    if (sel) return `<div class="lv-one">${panel()}</div>`;
+    if (LV.foc.size) return vendSummary();
+    return `<h3>Tap a system, a moving arrow or a vendor above</h3><p>Moving dots show which way data travels; arrows with two heads move data both ways. Each label says what rights the path gives: <b>R</b> read, <b>W</b> write, <b>X</b> execute. Pick one or more vendors at the top to light up everything they send and receive (marked IN and OUT). Turn controls off from <b>Controls</b> to see what becomes exposed.</p>`;
+  }
+
+  function lvPaint() {
+    if (!lvEl) return;
+    const o = off(), Hs = new Set(LV.foc); if (sel && sel.t === "n") Hs.add(sel.id);
+    const kf = sel && sel.t === "k" ? sel.id : null, ff = sel && sel.t === "f" ? sel.id : null, any = Hs.size || kf || ff, litN = new Set(Hs);
+    F.forEach(f => {
+      const g = lvEl.querySelector(`.lv-e[data-dff="${f.id}"]`); if (!g) return;
+      const vis = filt === "all" || f.data === filt || ff === f.id;
+      const fin = Hs.has(f.to) && !Hs.has(f.from), fout = Hs.has(f.from) && !Hs.has(f.to), inner = Hs.has(f.from) && Hs.has(f.to);
+      const lit = !any || fin || fout || inner || (kf && f.ctrl.includes(kf)) || ff === f.id;
+      if (any && lit && vis) { litN.add(f.from); litN.add(f.to); }
+      g.classList.toggle("hide", !vis); g.classList.toggle("dim", !lit); g.classList.toggle("on", !!any && lit); g.classList.toggle("exposed", exposedFlow(f, o));
+      g.classList.toggle("in", fin); g.classList.toggle("out", fout);
+      const pw = lvEl.querySelector(`.lv-pw[data-pf="${f.id}"]`);
+      pw.setAttribute("class", "lv-pw" + (vis ? "" : " hide") + (lit ? "" : " dim") + (any && lit ? " on" : "") + (fin ? " in" : "") + (fout ? " out" : "") + (exposedFlow(f, o) ? " exposed" : ""));
+      const t = pw.querySelector(".lv-pill text"), rc = pw.querySelector(".lv-pill rect");
+      t.textContent = (fin ? "IN · " : fout ? "OUT · " : "") + t.dataset.t;
+      let w = 60; try { w = t.getComputedTextLength() + 16; } catch (e) { /* not rendered yet */ } rc.setAttribute("width", w); rc.setAttribute("x", -w / 2);
+    });
+    NODES.forEach(n => { const g = lvEl.querySelector(`.lv-n[data-dfn="${n[0]}"]`); if (!g) return; const ex = nodeCtrls(n[0]).some(k => o.has(k));
+      g.classList.toggle("dim", !!any && !litN.has(n[0])); g.classList.toggle("on", Hs.has(n[0])); g.classList.toggle("exposed", ex);
+      g.setAttribute("aria-pressed", Hs.has(n[0]) ? "true" : "false"); });
+    const sc = score(o), exF = F.filter(f => exposedFlow(f, o)).length;
+    $("#lvKpi", lvEl).innerHTML = `<span><b class="${sc < 85 ? "bad" : ""}">${sc}%</b> posture</span><span><b>${CTRL.length - o.size}/${CTRL.length}</b> controls</span><span><b class="${exF ? "bad" : ""}">${exF}</b> exposed flows</span>`;
+    $("#lvCtlN", lvEl).textContent = `${CTRL.length - o.size}/${CTRL.length}`;
+    $$("[data-dfv]", lvEl).forEach(b => { const on = LV.foc.has(b.dataset.dfv); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    $$("[data-dftog]", lvEl).forEach(c => { c.checked = !o.has(c.dataset.dftog); c.closest(".df-ctrl").classList.toggle("off", o.has(c.dataset.dftog)); });
+    const cv = $("#lvClearV", lvEl); cv.hidden = !LV.foc.size && !sel;
+    $("#lvBody", lvEl).innerHTML = lvBody();
+    $("#lvSheet", lvEl).classList.toggle("closed", !LV.sheet);
+    const st2 = $("#lvSheetT", lvEl); st2.setAttribute("aria-expanded", LV.sheet); st2.querySelector("b").textContent = sel ? (sel.t === "n" ? N[sel.id].label : sel.t === "f" ? `${N[F.find(f => f.id === sel.id).from].label} ${F.find(f => f.id === sel.id).both ? "⇄" : "→"} ${N[F.find(f => f.id === sel.id).to].label}` : K[sel.id].name) : LV.foc.size ? `${LV.foc.size} vendor${LV.foc.size > 1 ? "s" : ""} highlighted` : "How to read this map";
+  }
+
+  function lvOpen() {
+    lvClose(true);
+    const o = off();
+    lvEl = document.createElement("div"); lvEl.className = "df-live"; lvEl.setAttribute("role", "dialog"); lvEl.setAttribute("aria-modal", "true"); lvEl.setAttribute("aria-label", "Live data flow map");
+    lvEl.innerHTML = `<header class="lv-bar">
+        <a class="lv-btn" id="lvClose" href="#/grc/dataflow" aria-label="Close the live map">←<span class="lv-wide"> Back</span></a>
+        <h1>Live data flow <em>map</em><small>Assumed design for a GRAMAX-style SOC</small></h1>
+        <div class="lv-kpi" id="lvKpi"></div>
+        <details class="lv-ctl"><summary class="lv-btn"><span class="lv-wide">Controls </span><span class="lv-narrow" aria-hidden="true">⚙ </span><b id="lvCtlN"></b></summary><div class="lv-ctl-list">
+          <p class="hint">Switch a control off to see which flows and systems become exposed. Tap its name for the full story.</p>
+          ${CTRL.map(c => `<div class="df-ctrl ${o.has(c[0]) ? "off" : ""}"><button type="button" class="df-cname" data-dfsel="${c[0]}">${esc(c[1])}<small>${esc(c[2])} · weight ${c[3]}</small></button><label class="df-sw"><input type="checkbox" data-dftog="${c[0]}" aria-label="${esc(c[1])} in place"><span></span></label></div>`).join("")}
+          <button type="button" class="btn small" id="lvReset">Put all controls back</button></div></details>
+        <div class="lv-zoom" role="group" aria-label="Zoom"><button type="button" class="lv-btn" id="lvOut" aria-label="Zoom out">−</button><output id="lvZ">100%</output><button type="button" class="lv-btn" id="lvIn" aria-label="Zoom in">+</button><button type="button" class="lv-btn" id="lvFit">Fit</button></div>
+        <button type="button" class="lv-btn" id="lvPlay" aria-pressed="${LV.play}" aria-label="${LV.play ? "Pause the animation" : "Play the animation"}">${LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`}</button>
+        ${lvEl.requestFullscreen ? `<button type="button" class="lv-btn" id="lvFs" aria-label="Full screen">⛶</button>` : ""}
+      </header>
+      <div class="lv-row" role="group" aria-label="Highlight vendors"><span class="lbl">Highlight vendors</span>
+        ${VENDORS.map(id => `<button type="button" class="chip" data-dfv="${id}" aria-pressed="false">${esc(N[id].label)}</button>`).join("")}
+        <button type="button" class="chip" id="lvClearV">Clear</button>
+        <label class="lv-sel"><span class="lbl">Data</span><select id="lvData" aria-label="Show data type">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<option value="${k}" ${filt === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
+      <div class="lv-stage" id="lvStage">${lvSvg()}
+        <details class="lv-legend" ${innerWidth > 760 ? "open" : ""}><summary>Key</summary><div>${Object.values(CLS).map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i class="lv-dash"></i>Execute</span><span>→ one way</span><span>⇄ both ways</span><span><b>R</b> read <b>W</b> write <b>X</b> execute</span></div></details>
+        <p class="lv-hint">Drag to move · scroll or pinch to zoom</p></div>
+      <section class="lv-sheet" id="lvSheet" aria-labelledby="lvSheetH"><h2 class="sr-only" id="lvSheetH">Details</h2><button type="button" class="lv-sheet-h" id="lvSheetT" aria-controls="lvBody" aria-expanded="true"><span class="kicker">Details</span><b></b><span class="lv-chev" aria-hidden="true">▾</span></button><div class="lv-body" id="lvBody" aria-live="polite"></div></section>`;
+    document.body.appendChild(lvEl);
+    lvInert = [...document.body.children].filter(el => el !== lvEl && !el.inert); lvInert.forEach(el => { el.inert = true; });
+    document.documentElement.classList.add("df-lock");
+    lvBind(); lvPaint();
+    requestAnimationFrame(() => { lvFit(); lvPaint(); const c = $("#lvClose", lvEl); if (c) c.focus(); });
+  }
+  function lvClose(quiet) {
+    if (!lvEl) return; lvEl.remove(); lvEl = null; lvInert.forEach(el => { el.inert = false; }); lvInert = [];
+    document.documentElement.classList.remove("df-lock"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  addEventListener("hashchange", () => { if (lvEl && !/^#\/grc\/dataflow\/live/.test(location.hash)) lvClose(); });
+
+  function lvApply() {
+    if (!lvEl) return;
+    const vp = $("#lvVp", lvEl), stg = $("#lvStage", lvEl); if (!vp) return;
+    vp.setAttribute("transform", `translate(${LV.x.toFixed(1)} ${LV.y.toFixed(1)}) scale(${LV.k.toFixed(4)})`);
+    stg.style.backgroundSize = `${22 * LV.k}px ${22 * LV.k}px`; stg.style.backgroundPosition = `${LV.x}px ${LV.y}px`;
+    $("#lvZ", lvEl).textContent = Math.round(LV.k * 100) + "%";
+  }
+  function lvZoom(f, cx, cy) {
+    const s = $("#lvSvg", lvEl).getBoundingClientRect(), k2 = Math.min(3, Math.max(0.2, LV.k * f));
+    if (cx == null) { cx = s.width / 2; cy = s.height / 2; }
+    LV.x = cx - (cx - LV.x) * k2 / LV.k; LV.y = cy - (cy - LV.y) * k2 / LV.k; LV.k = k2; lvApply();
+  }
+  function lvFit() {
+    const s = $("#lvSvg", lvEl).getBoundingClientRect(); if (!s.width) return;
+    const fk = Math.min(s.width / LW, s.height / (H - 20)) * 0.97;
+    if (fk >= 0.5) { LV.k = fk; LV.x = (s.width - LW * fk) / 2; LV.y = (s.height - (H - 20) * fk) / 2 - 20 * fk; }
+    else { LV.k = Math.min(0.6, s.height / (H - 20)); LV.x = 8; LV.y = Math.max(4, (s.height - (H - 20) * LV.k) / 2) - 30 * LV.k; }
+    lvApply();
+  }
+  function lvPills() { // put each label at the middle of its curve, on a layer above the boxes
+    const top = $("#lvTop", lvEl);
+    $$(".lv-e", lvEl).forEach(g => { const p = g.querySelector(".lv-line"), L = p.getTotalLength(), m = p.getPointAtLength(L / 2), pw = g.querySelector(".lv-pw"); if (!pw) return;
+      pw.setAttribute("transform", `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`); top.appendChild(pw); });
+  }
+
+  function lvBind() {
+    const svgEl = $("#lvSvg", lvEl);
+    lvPills();
+    const pickL = s => { sel = sel && sel.t === s.t && sel.id === s.id ? null : s; if (sel) LV.sheet = true; lvPaint(); };
+    const tog = id => { const s = st(), o = new Set(s.off); if (o.has(id)) o.delete(id); else o.add(id); s.off = [...o]; A.save(); };
+    // canvas: drag to pan, wheel or pinch to zoom, click to select
+    const pts = new Map(); let drag = null, moved = false, pinch = null;
+    svgEl.addEventListener("pointerdown", e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) { moved = false; drag = { x: e.clientX, y: e.clientY, ox: LV.x, oy: LV.y }; }
+      else if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: LV.k }; drag = null; moved = true; }
+    });
+    svgEl.addEventListener("pointermove", e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], r = svgEl.getBoundingClientRect(), d = Math.hypot(a.x - b.x, a.y - b.y);
+        lvZoom(pinch.k * d / pinch.d / LV.k, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); return; }
+      if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!moved && Math.hypot(dx, dy) > 5) { moved = true; try { svgEl.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } svgEl.classList.add("grabbing"); }
+        if (moved) { LV.x = drag.ox + dx; LV.y = drag.oy + dy; lvApply(); } }
+    });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) { drag = null; svgEl.classList.remove("grabbing"); } };
+    svgEl.addEventListener("pointerup", up); svgEl.addEventListener("pointercancel", up);
+    svgEl.addEventListener("wheel", e => { e.preventDefault(); const r = svgEl.getBoundingClientRect();
+      if (e.shiftKey) { LV.x -= e.deltaY; lvApply(); return; }
+      lvZoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    svgEl.addEventListener("click", e => {
+      if (moved) { moved = false; return; }
+      const n = e.target.closest("[data-dfn]"), f = e.target.closest("[data-dff]");
+      if (n) { const id = n.dataset.dfn; if (e.shiftKey || e.ctrlKey || e.metaKey) { if (LV.foc.has(id)) LV.foc.delete(id); else LV.foc.add(id); sel = null; LV.sheet = true; lvPaint(); } else pickL({ t: "n", id }); }
+      else if (f) pickL({ t: "f", id: f.dataset.dff });
+      else if (sel) { sel = null; lvPaint(); }
+    });
+    svgEl.addEventListener("keydown", e => {
+      const n = e.target.closest && e.target.closest("[data-dfn]"), f = e.target.closest && e.target.closest("[data-dff]");
+      if ((e.key === "Enter" || e.key === " ") && (n || f)) { e.preventDefault(); pickL(n ? { t: "n", id: n.dataset.dfn } : { t: "f", id: f.dataset.dff }); return; }
+      const step = 60, k = e.key;
+      if (k === "+" || k === "=") lvZoom(1.2); else if (k === "-" || k === "_") lvZoom(1 / 1.2); else if (k === "0") lvFit();
+      else if (e.target === svgEl && /^Arrow/.test(k)) { if (k === "ArrowLeft") LV.x += step; if (k === "ArrowRight") LV.x -= step; if (k === "ArrowUp") LV.y += step; if (k === "ArrowDown") LV.y -= step; lvApply(); }
+      else return; e.preventDefault();
+    });
+    // toolbar, vendor chips, sheet
+    lvEl.addEventListener("click", e => {
+      if (svgEl.contains(e.target)) return;
+      const t = e.target.closest("button, a"); if (!t) return;
+      if (t.dataset.dfv) { const id = t.dataset.dfv; if (LV.foc.has(id)) LV.foc.delete(id); else LV.foc.add(id); sel = null; LV.sheet = true; lvPaint(); return; }
+      if (t.dataset.dfsel) { t.closest("details").open = false; pickL({ t: "k", id: t.dataset.dfsel }); return; }
+      if (t.dataset.dfk) { if (t.classList.contains("df-chip")) pickL({ t: "k", id: t.dataset.dfk }); else { tog(t.dataset.dfk); lvPaint(); } return; }
+      if (t.dataset.dff) { pickL({ t: "f", id: t.dataset.dff }); return; }
+      if (t.dataset.dfn) { pickL({ t: "n", id: t.dataset.dfn }); return; }
+      switch (t.id) {
+        case "lvIn": lvZoom(1.25); break; case "lvOut": lvZoom(0.8); break; case "lvFit": lvFit(); break;
+        case "lvClearV": LV.foc.clear(); sel = null; lvPaint(); break;
+        case "lvReset": st().off = []; A.save(); lvPaint(); break;
+        case "lvSheetT": LV.sheet = !LV.sheet; lvPaint(); break;
+        case "lvFs": if (document.fullscreenElement) document.exitFullscreen(); else lvEl.requestFullscreen().catch(() => {}); break;
+        case "lvPlay": LV.play = !LV.play; if (LV.play) svgEl.unpauseAnimations(); else svgEl.pauseAnimations(); svgEl.classList.toggle("paused", !LV.play);
+          t.setAttribute("aria-pressed", LV.play); t.innerHTML = LV.play ? `❚❚<span class="lv-wide"> Pause</span>` : `▶<span class="lv-wide"> Play</span>`; t.setAttribute("aria-label", LV.play ? "Pause the animation" : "Play the animation"); break;
+      }
+    });
+    lvEl.addEventListener("change", e => {
+      if (e.target.dataset.dftog) { tog(e.target.dataset.dftog); lvPaint(); }
+      if (e.target.id === "lvData") { filt = e.target.value; lvPaint(); }
+    });
+    lvEl.addEventListener("keydown", e => { if (e.key === "Escape") { const d = $(".lv-ctl[open]", lvEl); if (d) { d.open = false; return; } if (sel || LV.foc.size) { sel = null; LV.foc.clear(); lvPaint(); } else location.hash = "#/grc/dataflow"; } });
+    if (!LV.play) svgEl.pauseAnimations();
+    addEventListener("resize", lvOnResize);
+    // when the details sheet opens or closes, keep the map centred in the space that's left
+    if (window.ResizeObserver) { let lw = 0, lh = 0; const ro = new ResizeObserver(en => { if (!lvEl) { ro.disconnect(); return; } const r = en[0].contentRect;
+      if (lw && lh && (r.width !== lw || r.height !== lh)) { LV.x += (r.width - lw) / 2; LV.y += (r.height - lh) / 2; lvApply(); } lw = r.width; lh = r.height; }); ro.observe($("#lvStage", lvEl)); }
+  }
+  const lvOnResize = () => { if (!lvEl) removeEventListener("resize", lvOnResize); };
+
+  function view(mode) {
+    if (mode === "live") return `<div class="page"><p class="lede">Opening the live map… <a href="#/grc/dataflow">Back to the data flow map</a></p></div>`;
     const o = off(), sc = score(o), exF = F.filter(f => exposedFlow(f, o)).length;
     return `<div class="page grc-dataflow"><a class="kicker" href="#/grc">← Learn GRC · Tools</a>
       <h1 class="h-display">Data flow <em>map</em></h1>
@@ -180,6 +427,7 @@
         <div class="df-gauge ${sc >= 85 ? "good" : sc >= 65 ? "mid" : "low"}"><b>${sc}%</b><span>posture in this simulation</span><i style="width:${sc}%"></i></div>
         <div><b>${CTRL.length - o.size}/${CTRL.length}</b><span>controls in place</span></div><div><b class="${exF ? "bad" : ""}">${exF}</b><span>exposed data flows</span></div><div><b>${F.filter(f => f.data === "act").length}</b><span>execute-access paths</span></div>
       </section>
+      <a class="card lv-cta" href="#/grc/dataflow/live"><span class="lv-cta-dot" aria-hidden="true"></span><div><b>Open the live map, full screen</b><small>Moving data, zoom and pan, read, write and execute on every arrow, highlight one or more vendors and see their data in and out.</small></div><span class="start-arrow" aria-hidden="true">→</span></a>
       <div class="filters df-filt">${[["all", "All data"]].concat(Object.entries(DATA)).map(([k, t]) => `<button class="chip ${filt === k ? "on" : ""}" data-dffilt="${k}">${esc(t)}</button>`).join("")}${sel ? `<button class="chip" id="dfClear">Clear selection</button>` : ""}</div>
       <div class="df-layout"><div class="df-canvas">${svg()}</div><aside class="card df-panel" aria-live="polite">${panel()}</aside></div>
       <h2 class="h-section">Controls: switch off to see the effect</h2>
@@ -196,7 +444,8 @@
     </div>`;
   }
 
-  function bind() {
+  function bind(mode) {
+    if (mode === "live") { lvOpen(); return; }
     const rr = () => A.rerender();
     const pick = s => { sel = sel && sel.t === s.t && sel.id === s.id ? null : s; rr(); if (sel && innerWidth < 1500) setTimeout(() => { const p = $(".df-panel"); if (p) p.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 60); };
     const act = (el, fn) => { el.addEventListener("click", fn); el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } }); };
