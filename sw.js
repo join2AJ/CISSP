@@ -26,7 +26,8 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
-const skip = (u) => u.origin !== location.origin || /^\/(sb|api|\.netlify)\//.test(u.pathname) || /\.pdf$/i.test(u.pathname) || u.pathname === "/sw.js";
+const skip = (u) => u.origin !== location.origin || /^\/(sb|api|\.netlify)\//.test(u.pathname) || /\.pdf$/i.test(u.pathname) || u.pathname === "/sw.js"
+  || /^\/(assets\/js\/grc-|assets\/grc\/|grc\.html)/.test(u.pathname);   // private GRC files: never kept in the offline cache
 
 self.addEventListener("fetch", (e) => {
   const req = e.request, u = new URL(req.url);

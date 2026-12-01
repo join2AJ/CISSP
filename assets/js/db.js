@@ -29,9 +29,14 @@
       sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" }
       });
-      sb.auth.onAuthStateChange((ev, session) => { user = session ? session.user : null; onAuth && onAuth(ev, session); });
+      // The server checks this cookie before it hands out the private GRC files (netlify/edge-functions/grc-guard.ts)
+      const passCookie = session => { try {
+        document.cookie = session && session.access_token
+          ? `lt_at=${session.access_token}; Path=/; Max-Age=${Math.max(60, (session.expires_at || 0) - Math.floor(Date.now() / 1000))}; Secure; SameSite=Strict`
+          : "lt_at=; Path=/; Max-Age=0; Secure; SameSite=Strict"; } catch (e) { /* cookies blocked */ } };
+      sb.auth.onAuthStateChange((ev, session) => { user = session ? session.user : null; passCookie(session); onAuth && onAuth(ev, session); });
       const { data } = await sb.auth.getSession();
-      user = data.session ? data.session.user : null;
+      user = data.session ? data.session.user : null; passCookie(data.session);
       return user;
     },
 
