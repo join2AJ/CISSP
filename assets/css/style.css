@@ -2659,3 +2659,23 @@ html.df-lock, html.df-lock body { overflow: hidden; }
 .tt-sec { scroll-margin-top: 90px; }
 .tt-ah { fill: var(--accent); }
 .tt-tbl th[scope=row], .tt-tbl th[scope=row] small { text-transform: none; letter-spacing: normal; } .tt-tbl th[scope=row] { font-size: 14.5px; color: var(--ink); font-family: var(--sans); }
+/* vision to procedures, certification */
+.gs-cascade { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.gs-lv { margin-left: calc(var(--i) * 1.4%); border-left: 5px solid var(--muted); background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--rule) inset; }
+.gs-lv.gs-dir { border-left-color: #2f6fb0; } .gs-lv.gs-must { border-left-color: var(--accent); } .gs-lv.gs-opt { border-left-color: #c98a1a; } .gs-lv.gs-ev { border-left-color: #7a5cc0; }
+.gs-lv summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 14px; min-height: 44px; font-family: var(--sans); }
+.gs-lv summary b { font-size: 16px; min-width: 120px; } .gs-lv summary span { flex: 1; color: var(--ink-2); } .gs-lv summary em { font-style: normal; font: 700 11.5px var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.gs-lv dl { margin: 0; padding: 0 14px 12px; display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; } .gs-lv dt { font-weight: 700; font-size: 14px; } .gs-lv dd { margin: 0; }
+.gs-thread { background: color-mix(in srgb, var(--accent) 9%, var(--card)); border-radius: 12px; padding: 12px 16px; font-size: 16px; }
+.gs-route h3 { font-family: var(--display); font-size: 22px; margin: 0 0 8px; }
+.gs-steps { counter-reset: s; list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.gs-steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--rule-2); }
+.gs-steps li::before { content: counter(s); width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 800 13px var(--sans); display: grid; place-items: center; }
+.gs-steps b { display: block; } .gs-steps span { color: var(--ink-2); } .gs-steps small { color: var(--muted); white-space: nowrap; font-size: 13px; }
+.gs-time { background: var(--paper-2); border-radius: 10px; padding: 8px 12px; }
+.gs-answer ul { margin: 6px 0 0; padding-left: 20px; } .gs-answer li { margin: 6px 0; }
+.gs-raci th[scope=row] { text-align: left; font-weight: 600; text-transform: none; letter-spacing: normal; color: var(--ink); font-size: 14px; min-width: 220px; }
+.gs-raci td { text-align: center; } .gs-raci td.me { background: color-mix(in srgb, var(--accent) 8%, transparent); } .gs-raci th.me { color: var(--ink); }
+.gs-raci td.r-R b { color: var(--accent); } .gs-raci td.r-A b { color: var(--bad); }
+.gs-me { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; } .gs-me h3 { font-family: var(--display); font-size: 18px; margin: 0 0 6px; } .gs-me dt { font: 700 11.5px var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-top: 6px; } .gs-me dd { margin: 2px 0 0; }
+@media (max-width: 760px) { .gs-lv { margin-left: 0; } .gs-lv dl { grid-template-columns: 1fr; } .gs-lv dt { margin-top: 6px; } .gs-steps li { grid-template-columns: 34px 1fr; } .gs-steps small { grid-column: 2; } }
