@@ -538,9 +538,9 @@
     h += `<details class="toc-group" ${["insights", "notes", "log", "shelf"].includes(r.a || "") || window.innerWidth > 1000 ? "open" : ""}><summary class="toc-head">You</summary><ol class="toc-list">${L("#/grc", "⌂", "GRC desk", !r.a)}${L("#/grc/insights", "◔", "Insights", r.a === "insights")}${L("#/grc/notes", "✎", "Notes", r.a === "notes")}${L("#/grc/log", "✗", "Mistakes log", r.a === "log")}${L("#/grc/shelf", "❏", "My shelf", r.a === "shelf")}${L("#/grc/favourites", "♥", "Favourites", r.a === "favourites")}</ol></details>`;
     const G = (title, keys, inner) => `<details class="toc-group" open><summary class="toc-head">${title}</summary>${inner}</details>`;
     const S = (t, items) => `<p class="toc-subhead">${t}</p><ol class="toc-list">${items}</ol>`;
-    h += G("Learn", ["library", "reading", "briefings", "visuals", "glossary", "landscape"],
+    h += G("Learn", ["library", "reading", "briefings", "visuals", "glossary", "landscape", "tech"],
       S("Read", `${L("#/grc/library", "❏", "Library (46 documents)", r.a === "library")}${L("#/grc/briefings", "✦", "Briefings", r.a === "briefings")}${L("#/grc/reading", "❡", "Reading room", r.a === "reading")}`) +
-      S("Understand", `${L("#/grc/landscape", "⚖", "Regulators and standards", r.a === "landscape")}${L("#/grc/visuals", "◇", "Diagrams", r.a === "visuals")}${L("#/grc/glossary", "Aa", "GRC glossary", r.a === "glossary")}`));
+      S("Understand", `${L("#/grc/landscape", "⚖", "Regulators and standards", r.a === "landscape")}${L("#/grc/visuals", "◇", "Diagrams", r.a === "visuals")}${L("#/grc/glossary", "Aa", "GRC glossary", r.a === "glossary")}${L("#/grc/tech", "⌘", "Tech terms for GRC", r.a === "tech")}`));
     h += G("Tools", ["controls", "map", "calendar", "dataflow", "testing", "vendors", "risks", "exceptions", "soa", "pbc", "spend", "budget"],
       S("Controls", `${L("#/grc/controls", "◇", "Control workbench", r.a === "controls")}${L("#/grc/testing", "✓", "Control testing", r.a === "testing")}${L("#/grc/map/iso", "⊞", "Framework map", r.a === "map")}${L("#/grc/calendar", "▦", "Evidence calendar", r.a === "calendar")}${L("#/grc/dataflow", "⇆", "Data flow map", r.a === "dataflow")}`) +
       S("Registers", `${L("#/grc/risks", "▲", "Risk register", r.a === "risks")}${L("#/grc/exceptions", "⌛", "Exceptions and acceptance", r.a === "exceptions")}${L("#/grc/soa", "☰", "Statement of Applicability", r.a === "soa")}${L("#/grc/vendors", "⇄", "Vendor register", r.a === "vendors")}${L("#/grc/pbc", "☑", "PBC list", r.a === "pbc")}`) +
@@ -1811,7 +1811,7 @@
   const GRC_CORE = ["grc-course-1", "grc-course-2", "grc-iso", "grc-controls-1", "grc-controls-2", "grc-visuals", "grc-briefings"];
   const ROOMS = ["grc-rooms", "grc-rooms-2", "grc-rooms-3", "grc-rooms-4"];
   const GRC_EXTRA = { setup: ["grc-oracle"], landscape: ["grc-landscape"], spend: ["grc-landscape"], budget: ["grc-budget"], rooms: ROOMS, favourites: ROOMS,
-    unpack: ["grc-folders", "grc-unpack"], convert: ["grc-folders", "grc-unpack"], folders: ["grc-folders"], pdfmeta: ["grc-folders", "grc-pdfmeta"], dataflow: ["grc-dataflow"], risks: ["grc-registers"], exceptions: ["grc-registers"], soa: ["grc-registers"], testing: ["grc-registers"], role: ["grc-role"] };
+    unpack: ["grc-folders", "grc-unpack"], convert: ["grc-folders", "grc-unpack"], folders: ["grc-folders"], pdfmeta: ["grc-folders", "grc-pdfmeta"], dataflow: ["grc-dataflow"], risks: ["grc-registers"], exceptions: ["grc-registers"], soa: ["grc-registers"], testing: ["grc-registers"], role: ["grc-role"], tech: ["grc-tech"], glossary: ["grc-tech"] };
   const grcFiles = {};
   const grcFile = f => grcFiles[f] || (grcFiles[f] = new Promise((ok, no) => {
     const sc = document.createElement("script"); sc.src = `assets/js/${f}.js?v=${(document.querySelector('script[src*="app.js"]').src.split("v=")[1] || "dev")}`;
@@ -2275,6 +2275,7 @@
     if (r.a === "pdfmeta") return window.GRC_PDFMETA ? window.GRC_PDFMETA.view() : "";
     if (r.a === "dataflow") return window.GRC_DATAFLOW ? window.GRC_DATAFLOW.view(r.b) : "";
     if (r.a === "role") return window.GRC_ROLE ? window.GRC_ROLE.view() : "";
+    if (r.a === "tech") return window.GRC_TECH ? window.GRC_TECH.view() : "";
     if (["risks", "exceptions", "soa", "testing"].includes(r.a)) return window.GRC_REGISTERS ? window.GRC_REGISTERS.view(r.a, r.b) : "";
     if (r.a === "favourites") return grcFavourites();
     if (r.a === "budget") return window.GRC_BUDGET ? window.GRC_BUDGET.view() : "";
@@ -2575,6 +2576,7 @@
     if (r.a === "pdfmeta" && window.GRC_PDFMETA) window.GRC_PDFMETA.bind();
     if (r.a === "dataflow" && window.GRC_DATAFLOW) window.GRC_DATAFLOW.bind(r.b);
     if (r.a === "role" && window.GRC_ROLE) window.GRC_ROLE.bind();
+    if (r.a === "tech" && window.GRC_TECH) window.GRC_TECH.bind();
     if (["risks", "exceptions", "soa", "testing"].includes(r.a) && window.GRC_REGISTERS) window.GRC_REGISTERS.bind(r.a);
     if (r.a === "favourites") bindFavourites();
     $$("[data-landf]").forEach(b => b.addEventListener("click", () => { landF = landF === b.dataset.landf ? "all" : b.dataset.landf; App.rerender(); }));

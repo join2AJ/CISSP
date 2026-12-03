@@ -187,7 +187,7 @@
       <p class="lede">GRAMAX Cybertech's <b>Manager - GRC</b> opening, decoded. Each line of the posting is quoted, then turned into the work you'd actually do, what you'd produce, how you'd be judged, what it means at GRAMAX, where to practise it here, and the interview question to expect. Rate yourself on each line to see your gaps.</p>
       <section class="card rl-facts"><h2>From the posting</h2><dl>${FACTS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
         <h3>Not in the posting, so expect this</h3><dl>${UNSAID.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-        <p class="hint">These last points are an informed reading of the role, not GRAMAX's words.</p></section>
+        <p class="hint">These last points are an informed reading of the role, not GRAMAX's words. Expect technical questions too: see <a href="#/grc/tech">Tech terms for GRC</a> (cloud models and who is responsible, Git and pull requests, SAP GRC, SIEM, PAM).</p></section>
       <section class="rl-score" aria-label="Your readiness"><div><b>${ready}/${LINES.length}</b><span>lines you're ready for</span></div><div><b>${n("learning")}</b><span>learning</span></div><div><b class="${n("gap") ? "bad" : ""}">${n("gap")}</b><span>gaps</span></div><div><b>${LINES.length - rated}</b><span>not rated yet</span></div>
         <i style="width:${Math.round(ready / LINES.length * 100)}%"></i></section>
       <nav class="rl-toc" aria-label="Accountabilities"><ol>${LINES.map((l, i) => `<li><a href="#rl-${l[0]}" data-rlj="${l[0]}"><span class="rl-dot rl-${R[l[0]] || "none"}" aria-hidden="true"></span>${i + 1}. ${esc(l[1])}</a></li>`).join("")}</ol></nav>
