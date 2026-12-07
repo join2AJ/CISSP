@@ -181,12 +181,12 @@
   }
 
   // add the terms to the GRC glossary, skipping any short form it already has
-  const have = new Set((window.ABBR_EXTRA || []).map(x => x[0].toLowerCase()).concat((window.GRC_TERMS || []).map(x => x[0].toLowerCase())));
+  const have = new Set((window.ABBR_EXTRA || []).flatMap(x => [x[0].toLowerCase(), String(x[1] || "").toLowerCase()]).concat((window.GRC_TERMS || []).map(x => x[0].toLowerCase())));
   const TOPIC = { where: "Cloud and hosting", models: "Cloud and hosting", servers: "Cloud and hosting", git: "Code and change (Git)", platforms: "GRC platforms", identity: "Technology and access", tools: "Security tools", data: "Privacy and data", business: "Business systems", ai: "AI and new technology" };
   window.GRC_TERMS = window.GRC_TERMS || [];
   SECTIONS.forEach(([id, , , terms]) => terms.forEach(([n, what, why]) => {
-    const short = n.split(" (")[0].toLowerCase();
-    if (have.has(n.toLowerCase()) || have.has(short)) return;
+    const short = n.split(" (")[0].toLowerCase(), inner = ((n.match(/\(([^)]+)\)/) || [])[1] || "").toLowerCase();
+    if (have.has(n.toLowerCase()) || have.has(short) || (inner && have.has(inner))) return;
     window.GRC_TERMS.push([n, what + " " + why, TOPIC[id]]); have.add(n.toLowerCase());
   }));
   window.GRC_TECH = { view, bind };

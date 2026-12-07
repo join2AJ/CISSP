@@ -2679,3 +2679,23 @@ html.df-lock, html.df-lock body { overflow: hidden; }
 .gs-raci td.r-R b { color: var(--accent); } .gs-raci td.r-A b { color: var(--bad); }
 .gs-me { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; } .gs-me h3 { font-family: var(--display); font-size: 18px; margin: 0 0 6px; } .gs-me dt { font: 700 11.5px var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-top: 6px; } .gs-me dd { margin: 2px 0 0; }
 @media (max-width: 760px) { .gs-lv { margin-left: 0; } .gs-lv dl { grid-template-columns: 1fr; } .gs-lv dt { margin-top: 6px; } .gs-steps li { grid-template-columns: 34px 1fr; } .gs-steps small { grid-column: 2; } }
+
+/* skills employers ask for */
+.sk-sec { scroll-margin-top: 90px; margin-bottom: 28px; } .sk-sec h3 { font-family: var(--display); font-size: 20px; margin: 22px 0 8px; } .sk-sec h3.sk-q-h { font-size: 18px; }
+.sk-rbac th[scope=row], .sk-jml th[scope=row], .sk-cloud th[scope=row] { text-align: left; text-transform: none; letter-spacing: normal; color: var(--ink); font-size: 14px; font-weight: 600; }
+.sk-rbac td { text-align: center; font: 700 13px var(--mono); color: var(--muted); } .sk-rbac td.has { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.sk-sod { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px 14px; margin: 8px 0; }
+.sk-sod label { display: flex; align-items: center; gap: 8px; min-height: 36px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 4px 10px; cursor: pointer; }
+.sk-sod input { width: 18px; height: 18px; accent-color: var(--accent); }
+.sk-sod-out ul { margin: 4px 0; padding-left: 20px; } .sk-sod-out li { margin: 4px 0; }
+.sk-lures { columns: 2 300px; padding-left: 20px; } .sk-lures li { break-inside: avoid; margin-bottom: 4px; }
+.sk-ph { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; max-width: 760px; }
+.sk-ph label { display: grid; gap: 4px; font: 600 13.5px var(--sans); } .sk-ph input { min-height: 40px; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); color: var(--ink); font: 16px var(--sans); padding: 0 10px; }
+.sk-ph-out { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; } .sk-ph-out > div { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 14px; }
+.sk-ph-out b { display: block; font-family: var(--display); font-size: 24px; } .sk-ph-out span { font-size: 13px; color: var(--muted); } .sk-ph-out p { grid-column: 1 / -1; margin: 0; }
+.sk-cloud.focus-1 .c1, .sk-cloud.focus-2 .c2, .sk-cloud.focus-3 .c3 { background: color-mix(in srgb, var(--accent) 10%, var(--card)); font-weight: 700; color: var(--ink); box-shadow: inset 3px 0 0 var(--accent); }
+.sk-saas { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 8px; }
+.sk-saas li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 14px; }
+.sk-saas li::before { content: counter(s); grid-row: span 3; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 800 13px var(--sans); display: grid; place-items: center; }
+.sk-saas span { color: var(--ink-2); } .sk-saas small { font-size: 14px; color: var(--ink-2); }
+@media (max-width: 760px) { .sk-ph-out { grid-template-columns: 1fr 1fr; } }
