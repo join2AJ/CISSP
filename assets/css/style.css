@@ -2699,3 +2699,22 @@ html.df-lock, html.df-lock body { overflow: hidden; }
 .sk-saas li::before { content: counter(s); grid-row: span 3; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 800 13px var(--sans); display: grid; place-items: center; }
 .sk-saas span { color: var(--ink-2); } .sk-saas small { font-size: 14px; color: var(--ink-2); }
 @media (max-width: 760px) { .sk-ph-out { grid-template-columns: 1fr 1fr; } }
+
+/* my job (private offer letter) */
+.mj-load { margin-top: 16px; } .mj-load h2 { font-family: var(--display); font-size: 22px; margin: 0 0 8px; }
+.mj-hero { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 12px 0; }
+.mj-hero b { display: block; font-family: var(--display); font-size: 22px; margin: 2px 0; } .mj-hero small { color: var(--muted); font-size: 13px; }
+.mj-pay { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.mj-pay th[scope=row] { text-align: left; text-transform: none; letter-spacing: normal; color: var(--ink); font-weight: 600; } .mj-pay td { text-align: right; font-variant-numeric: tabular-nums; }
+.mj-sum th, .mj-sum td { font-weight: 800; border-top: 2px solid var(--rule); }
+.mj-cards { display: grid; gap: 10px; } .mj-cards .card { padding: 12px 16px; } .mj-cards b { display: block; font-family: var(--display); font-size: 24px; } .mj-cards small { color: var(--muted); }
+.mj-clauses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.mj-cl h3 { font-family: var(--display); font-size: 18px; margin: 0 0 6px; } .mj-cl h3 small { display: block; font: 600 13px var(--sans); color: var(--accent); margin-top: 2px; }
+.mj-cl p { margin: 6px 0; } .mj-you { background: var(--paper-2); border-radius: 8px; padding: 6px 10px; }
+.mj-flag { border-color: var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
+.mj-n { font: 600 14px var(--sans); color: var(--muted); margin-left: 8px; }
+.mj-check { list-style: none; padding: 0; display: grid; gap: 6px; } .mj-check label { display: flex; gap: 10px; align-items: center; min-height: 40px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+.mj-check input { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
+.mj-edit { margin: 18px 0 10px; } .mj-edit summary { cursor: pointer; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
+.mj-actions { margin-top: 12px; }
+@media (max-width: 760px) { .mj-hero { grid-template-columns: 1fr 1fr; } .mj-pay { grid-template-columns: 1fr; } }
