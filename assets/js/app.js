@@ -541,6 +541,7 @@
     h += G("Learn", ["library", "reading", "briefings", "visuals", "glossary", "landscape", "tech", "structure"],
       S("Read", `${L("#/grc/library", "❏", "Library (46 documents)", r.a === "library")}${L("#/grc/briefings", "✦", "Briefings", r.a === "briefings")}${L("#/grc/reading", "❡", "Reading room", r.a === "reading")}`) +
       S("Understand", `${L("#/grc/landscape", "⚖", "Regulators and standards", r.a === "landscape")}${L("#/grc/visuals", "◇", "Diagrams", r.a === "visuals")}${L("#/grc/glossary", "Aa", "GRC glossary", r.a === "glossary")}${L("#/grc/tech", "⌘", "Tech terms for GRC", r.a === "tech")}${L("#/grc/structure", "▽", "Vision to procedures, certification", r.a === "structure")}`));
+    h += G("Programme", ["program", "monitors", "audits", "questionnaires", "trust", "vreviews"], `<ol class="toc-list">${L("#/grc/program", "◔", "Programme overview", r.a === "program")}${L("#/grc/monitors", "◉", "Monitors", r.a === "monitors")}${L("#/grc/audits", "⚑", "Audits", r.a === "audits")}${L("#/grc/questionnaires", "?", "Security questionnaires", r.a === "questionnaires")}${L("#/grc/trust", "◈", "Trust centre", r.a === "trust")}${L("#/grc/vreviews", "⇄", "Vendor reviews", r.a === "vreviews")}</ol>`);
     h += G("Tools", ["system", "docs", "controls", "map", "soa", "testing", "calendar", "pbc", "dataflow", "risks", "exceptions", "vendors", "spend", "budget"],
       S("Build the system", `${L("#/grc/system", "⟿", "The golden thread", r.a === "system")}${L("#/grc/map/iso", "⊞", "Framework map", r.a === "map")}${L("#/grc/controls", "◇", "Control workbench", r.a === "controls")}${L("#/grc/docs", "▤", "Policies and documents", r.a === "docs")}${L("#/grc/soa", "☰", "Statement of Applicability", r.a === "soa")}`) +
       S("Run and evidence", `${L("#/grc/testing", "✓", "Control testing", r.a === "testing")}${L("#/grc/calendar", "▦", "Evidence calendar", r.a === "calendar")}${L("#/grc/pbc", "☑", "PBC list", r.a === "pbc")}${L("#/grc/dataflow", "⇆", "Data flow map", r.a === "dataflow")}`) +
@@ -1813,7 +1814,7 @@
   const GRC_CORE = ["grc-course-1", "grc-course-2", "grc-iso", "grc-controls-1", "grc-controls-2", "grc-visuals", "grc-briefings"];
   const ROOMS = ["grc-rooms", "grc-rooms-2", "grc-rooms-3", "grc-rooms-4"];
   const GRC_EXTRA = { setup: ["grc-oracle"], landscape: ["grc-landscape"], spend: ["grc-landscape"], budget: ["grc-budget"], rooms: ROOMS, favourites: ROOMS,
-    unpack: ["grc-folders", "grc-unpack"], convert: ["grc-folders", "grc-unpack"], folders: ["grc-folders"], pdfmeta: ["grc-folders", "grc-pdfmeta"], dataflow: ["grc-dataflow"], risks: ["grc-registers"], exceptions: ["grc-registers"], soa: ["grc-registers"], testing: ["grc-registers"], role: ["grc-role"], tech: ["grc-tech"], glossary: ["grc-tech", "grc-skills"], structure: ["grc-structure"], skills: ["grc-skills"], myjob: ["grc-myjob"], system: ["grc-system", "grc-library"], docs: ["grc-system", "grc-library"] };
+    unpack: ["grc-folders", "grc-unpack"], convert: ["grc-folders", "grc-unpack"], folders: ["grc-folders"], pdfmeta: ["grc-folders", "grc-pdfmeta"], dataflow: ["grc-dataflow"], risks: ["grc-registers"], exceptions: ["grc-registers"], soa: ["grc-registers"], testing: ["grc-registers"], role: ["grc-role"], tech: ["grc-tech"], glossary: ["grc-tech", "grc-skills"], structure: ["grc-structure"], skills: ["grc-skills"], myjob: ["grc-myjob"], system: ["grc-system", "grc-library"], docs: ["grc-system", "grc-library"], program: ["grc-program"], monitors: ["grc-program"], audits: ["grc-program"], questionnaires: ["grc-program"], trust: ["grc-program"], vreviews: ["grc-program"] };
   const grcFiles = {};
   const grcFile = f => grcFiles[f] || (grcFiles[f] = new Promise((ok, no) => {
     const sc = document.createElement("script"); sc.src = `assets/js/${f}.js?v=${(document.querySelector('script[src*="app.js"]').src.split("v=")[1] || "dev")}`;
@@ -2281,6 +2282,7 @@
     if (r.a === "structure") return window.GRC_STRUCTURE ? window.GRC_STRUCTURE.view() : "";
     if (r.a === "skills") return window.GRC_SKILLS ? window.GRC_SKILLS.view() : "";
     if (r.a === "myjob") return window.GRC_MYJOB ? window.GRC_MYJOB.view() : "";
+    if (["program", "monitors", "audits", "questionnaires", "trust", "vreviews"].includes(r.a)) return window.GRC_PROGRAM ? window.GRC_PROGRAM.view(r.a, r.b) : "";
     if (r.a === "system" || r.a === "docs") return window.GRC_SYSTEM ? window.GRC_SYSTEM.view(r.a, r.b) : "";
     if (["risks", "exceptions", "soa", "testing"].includes(r.a)) return window.GRC_REGISTERS ? window.GRC_REGISTERS.view(r.a, r.b) : "";
     if (r.a === "favourites") return grcFavourites();
@@ -2586,6 +2588,7 @@
     if (r.a === "structure" && window.GRC_STRUCTURE) window.GRC_STRUCTURE.bind();
     if (r.a === "skills" && window.GRC_SKILLS) window.GRC_SKILLS.bind();
     if (r.a === "myjob" && window.GRC_MYJOB) window.GRC_MYJOB.bind();
+    if (["program", "monitors", "audits", "questionnaires", "trust", "vreviews"].includes(r.a) && window.GRC_PROGRAM) window.GRC_PROGRAM.bind(r.a, r.b);
     if ((r.a === "system" || r.a === "docs") && window.GRC_SYSTEM) window.GRC_SYSTEM.bind(r.a);
     if (["risks", "exceptions", "soa", "testing"].includes(r.a) && window.GRC_REGISTERS) window.GRC_REGISTERS.bind(r.a);
     if (r.a === "favourites") bindFavourites();
