@@ -2738,3 +2738,4 @@ html.df-lock, html.df-lock body { overflow: hidden; }
 .doc-st { min-height: 34px; border-radius: 8px; border: 1.5px solid var(--rule); background: var(--card); color: var(--ink); font: 600 13px var(--sans); }
 .doc-st.ok { border-color: var(--good); } .doc-st.warn { border-color: var(--warn); } .doc-st.bad { border-color: var(--bad); }
 .doc-tbl td small { display: block; }
+.gt-pick label { min-width: 0; } .gt-pick select { width: 100%; min-width: 0; } .grc-system, .grc-reg { min-width: 0; }
